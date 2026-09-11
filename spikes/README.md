@@ -1,0 +1,25 @@
+# Spikes
+
+Throwaway hardware experiments. Each subfolder is a **standalone CMake project** —
+deliberately not aggregated by a root `CMakeLists.txt`, so the repo root stays a
+plain container for multiple sub-projects rather than one build tree.
+
+A spike exists to answer one question that can't be answered by reading docs, and
+to be deleted once answered. Its findings get written back into `PLAN.md` /
+`CLAUDE.md`; the code itself is not meant to survive into the application.
+
+| Spike | Question | Plan ref |
+| --- | --- | --- |
+| `s1-display-power` | Can we actually blank the panel, and does portrait rotation need a QML wrapper? | PLAN.md §3a, Milestone S1 + S2 |
+
+## Why these come before the app
+
+Milestones M1–M4 are pure software that all assume the hardware cooperates. If
+blanking turns out to be impossible on this monitor, the presence feature — the
+reason this is a smart mirror rather than a wall poster — changes shape. Better to
+know in week one than after four milestones of app code.
+
+There is also a hard deadline: the Xyvolve monitor is inside a **30-day Amazon
+return window**, and questions 1–3 in CLAUDE.md ("Open questions → The display")
+decide whether it is the right panel at all. `s1-display-power` is built to answer
+them.
