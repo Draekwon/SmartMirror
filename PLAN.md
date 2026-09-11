@@ -276,7 +276,7 @@ The per-stop `lines` whitelist is what handles *"the S-Bahn stop also serves tha
 
 ### Milestone S — Hardware spikes (do these FIRST)
 
-Throwaway code, deleted afterwards. These exist because M1–M4 are all pure software that assume the hardware cooperates; if blanking turns out to be impossible on your panel, the presence feature — the entire reason this is a *smart* mirror rather than a wall poster — changes shape, and you want to know that in week one, not after four milestones of app code. Nothing here depends on the app existing. Run them against a bare Pi + panel.
+Throwaway code, deleted afterwards. **S1 and S2 are implemented in `spikes/s1-display-power/`** — see its README for how to run them and a table to record results in. These exist because M1–M4 are all pure software that assume the hardware cooperates; if blanking turns out to be impossible on your panel, the presence feature — the entire reason this is a *smart* mirror rather than a wall poster — changes shape, and you want to know that in week one, not after four milestones of app code. Nothing here depends on the app existing. Run them against a bare Pi + panel.
 
 **S1 — Display blanking PoC. The single most important experiment in the project.**
 Success criterion is not "the API returned without error" — it's **the panel visibly goes dark behind the mirror glass, and comes back**. A black-but-backlit LCD glows grey through the film and is a failure. Test in this order, stopping at the first that works:

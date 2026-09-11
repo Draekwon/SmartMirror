@@ -1,0 +1,289 @@
+# CLAUDE.md — SmartMirror project context
+
+Context for Claude Code working in this repo. Covers hardware decisions, physical
+build constraints, and environment setup that aren't visible from the source tree.
+Architecture, milestones and risks live in `PLAN.md` — this file is the hardware
+and environment companion to it.
+
+---
+
+## What this is
+
+A smart mirror: a 15.6" portable monitor mounted **in portrait** behind two-way
+mirror film, driven by a Raspberry Pi 4B (2 GB), running a Qt 6 / C++ / QML
+application on Raspberry Pi OS Lite (Trixie).
+
+Displays clock, indoor climate, outdoor weather, BVG departures for four stops,
+and a warnings area. Blanks the display when nobody is present, waking on a PIR
+sensor.
+
+**Sven is implementing this himself as a learning exercise.** He has solid Qt and
+C++ experience; the new territory is embedded Linux. Explain embedded concepts,
+don't hand over finished code unless asked.
+
+---
+
+## Hardware — purchased and confirmed
+
+| Component | Detail |
+|---|---|
+| Raspberry Pi 4 Model B | 2 GB, €57.90 from BerryBase |
+| Power supply | Official Raspberry Pi USB-C, 5.1 V / 3 A, white |
+| Storage | 256 GB A2 microSD (Amazon) |
+| Case | Acrylic layer case (open sandwich, GPIO exposed) + 4-piece adhesive heatsink set |
+| Video | Official micro-HDMI (D) → HDMI (A socket) adapter cable, 23.5 cm |
+| Climate sensor | Seeed **Grove SHT31** — I²C, ±0.3 °C / ±2 % RH |
+| Presence sensor | Seeed **Grove PIR** (BISS0001) — digital, 3–5 V |
+| Sensor cabling | Grove adapter cable, 4-pin Dupont female → Grove male, pack of 5 |
+| Display | **Xyvolve PM1561**, 15.6" 1920×1080 IPS matte, claimed 350 cd/m², includes EU PSU. Ordered, not yet delivered |
+| Frame | IKEA SANNAHED 50×50 (6 cm deep, €18.99) — not yet purchased |
+| Mirror | Self-adhesive mirror film, ~30 % transmission grade — not yet purchased |
+
+### Deliberately rejected
+
+- **Laptop panel + eDP driver board** — cheaper and brighter, but more assembly
+  effort than wanted. Revisit only if the portable monitor fails S1.
+- **Waveshare mmWave presence sensor** — better sensing (presence vs motion) but
+  needs test-clip cabling that was judged too fiddly. Drop-in `IPresenceSource`
+  replacement later if the PIR's stillness blindness becomes annoying.
+- **DHT22** — same price bracket as SHT31 but uses a bit-banged single-wire
+  protocol that's unreliable under non-realtime Linux. Don't suggest it.
+- **Cross-compilation toolchain** — decided against for now; build natively on
+  the Pi. Only revisit if on-device build times become the actual bottleneck.
+
+---
+
+## Physical constraints that drive software decisions
+
+### Brightness is the binding constraint
+
+Two-way mirror film transmits roughly **30 %** of light. A 350 cd/m² panel
+therefore delivers about **105 nits** to the viewer — and the 350 figure is an
+unverified manufacturer claim from an unknown brand.
+
+Non-negotiable UI rules follow from this:
+
+- Pure black background, near-white text
+- No mid-greys, no thin fonts (weight ≥ 400, prefer 500)
+- No hairline borders, no subtle opacity, no soft gradients (film smears them)
+- Start the type scale **larger** than instinct suggests
+- Final legibility tuning happens on the device, behind the actual glass
+
+### Portrait layout, 1080×1920
+
+The monitor is mounted rotated. A bare 15.6" panel is roughly 36 × 21.5 cm, so
+in portrait it occupies ~21.5 cm of the frame's 50 cm width, leaving a ~28.5 cm
+full-height clear mirror strip beside it.
+
+This matters because a plane mirror shows you **twice its own size**, independent
+of viewing distance. A 50 cm tall mirror covers 1 m of body; a 28.5 cm wide strip
+covers shoulder width. When the display is off the whole 50 × 50 is mirror —
+the screen costs no mirror area.
+
+All QML is authored in **1080×1920 portrait coordinates** regardless of which
+graphics platform wins.
+
+### The cavity must be matte black
+
+Every surface visible through the mirror film. Otherwise the empty area around
+the panel reads as a lighter rectangle and the illusion collapses. Black felt for
+flat areas, matte spray for the frame's inner rebate.
+
+### Sensor placement
+
+- **PIR cannot see through the mirror.** Infrared doesn't pass through glass, and
+  certainly not through metallised film. The dome must poke through a hole in the
+  frame's bottom edge.
+- **The climate sensor must be outside the frame.** The Pi and the backlight warm
+  the cavity by several degrees; mounted inside it would report the frame's
+  temperature, not the room's. Mount it on a cable outside, or in a ventilated
+  housing on the frame's exterior.
+
+---
+
+## GPIO wiring
+
+### Rules that matter
+
+**GPIO is 3.3 V and is not 5 V tolerant.** 5 V on an input can destroy the pin or
+the SoC. Standing rule: **power Grove sensors from 3.3 V, never 5 V.** A module's
+digital output swings to its own VCC, so a module at 3.3 V is safe by
+construction, with no level shifting needed.
+
+Note: Seeed's wiki documents the Grove PIR's 3–5 V operating range but **does not
+state its SIG output voltage**. Powering at 3.3 V sidesteps the question.
+
+**Three numbering schemes exist and disagree.** libgpiod uses BCM numbers.
+`PLAN.md` specifies `"line": 17`, which is **BCM GPIO17 = physical pin 11**. Not
+physical pin 17 — that's a 3.3 V power pin. This is the most common source of
+"correct code reads nothing."
+
+**I²C pins are not a free choice.** The SoC's I²C-1 controller is hardwired to
+GPIO2/GPIO3 = physical pins 3 and 5. The Pi has 1.8 kΩ pull-ups built in on those
+pins, so no external resistors are needed.
+
+### Planned wiring
+
+Grove cable colours are standard: yellow = signal 1 (SCL on I²C), white =
+signal 2 (SDA on I²C), red = VCC, black = GND.
+
+**Grove SHT31 (I²C, address 0x44):**
+
+| Grove wire | Pi physical pin | Function |
+|---|---|---|
+| Yellow (SCL) | 5 | GPIO3 / SCL1 |
+| White (SDA) | 3 | GPIO2 / SDA1 |
+| Red (VCC) | 1 | 3.3 V |
+| Black (GND) | 6 | GND |
+
+**Grove PIR (digital):**
+
+| Grove wire | Pi physical pin | Function |
+|---|---|---|
+| Yellow (SIG) | 11 | GPIO17 |
+| White (NC) | — | leave unconnected |
+| Red (VCC) | 17 | 3.3 V |
+| Black (GND) | 9 | GND |
+
+**Nothing is wired yet.** Sensors are unconnected pending hands-on verification
+against Seeed's documentation.
+
+### Bench habits
+
+- Power the Pi down before changing wiring
+- Verify red/black before applying power — reversed polarity kills the module
+- Confirm with `i2cdetect` and `gpiomon` before writing any code
+
+---
+
+## Development environment
+
+### Desktop (Sven's machine)
+
+- **Bazzite** (Fedora-based, immutable/rpm-ostree). Package layering is
+  discouraged — containers are the sanctioned route for dev tooling.
+- Qt from the **official online installer** in `~/Qt`, with its bundled CMake and
+  Ninja in `~/Qt/Tools`. gcc/g++ are present on the base image.
+- Installing **Qt 6.8 LTS** from the installer's Archive section to match the
+  Pi's 6.8.2, avoiding version drift between desktop and target.
+- Project lives in `~/Development/`.
+- IDE: Qt Creator (better QML tooling, inline Qt docs) or VS Code. If VS Code,
+  install it *inside* a container so IntelliSense sees the right toolchain.
+- Debugger is **GDB** (`gdb`), not bundled by Qt on Linux.
+
+A Debian Trixie distrobox was considered for version parity but judged
+unnecessary once a matching Qt 6.8 was available on the host. It would only earn
+its place for cross-compilation, since `crossbuild-essential-arm64` is a Debian
+package.
+
+**Do not share a build directory between host and container** — CMake bakes
+absolute compiler paths into `CMakeCache.txt`.
+
+### Raspberry Pi
+
+Raspberry Pi OS **Lite** (Trixie, Qt 6.8.2 from apt). Headless, SSH, zsh.
+Reachable as `ssh pi` via `~/.ssh/config` with `ForwardAgent yes`, so the Pi can
+`git pull` using the laptop's keys — no private key on the device.
+
+Installed:
+
+```bash
+# toolchain
+build-essential cmake ninja-build git ccache
+
+# Qt (qt6-base-private-dev is for the EGLFS display-power route)
+qt6-base-dev qt6-declarative-dev qt6-base-private-dev
+qml6-module-qtquick-controls qml6-module-qtquick-layouts
+
+# fonts — Lite has none, and EGLFS renders text as nothing without them
+fonts-dejavu-core
+
+# hardware
+libgpiod-dev gpiod i2c-tools
+
+# later: sd_notify watchdog
+libsystemd-dev
+```
+
+Swap: Trixie replaced `dphys-swapfile` with **`rpi-swap`** (zram + writeback
+file, config in `/etc/rpi/swap.conf`, changes need a full reboot). zram is
+compressed RAM and can't rescue a single oversized process, so a conventional
+2 GB `/swapfile` was added as the link-step backstop. Both are active: zram at
+priority 100, the file at -2, so the kernel fills compressed RAM first.
+
+Measured: **169 MB used at idle on a fresh Lite boot, 1.6 GB available.** The
+plan's 150–250 MB app estimate leaves comfortable headroom — swap is a
+build-time net only.
+
+### Gotchas hit so far
+
+- `i2cdetect` lives in `/usr/sbin`, which isn't on a non-root user's PATH on
+  Debian. Use `sudo` or the full path.
+- The Pi's microSD slot is friction-fit and the card protrudes; the acrylic case
+  can unseat it. Symptom is **solid red LED, no green at all** — meaning the
+  bootloader never read the card. Reseat before suspecting anything else. This
+  failure looks alarming but is pre-kernel, so it rules out filesystem damage.
+- I²C must be enabled via `raspi-config` → Interface Options, then reboot.
+
+---
+
+## Open questions
+
+### The display (highest priority)
+
+The Xyvolve monitor is unverified on the things that decide the build. **These
+tests must happen inside Amazon's 30-day return window:**
+
+1. Does it go **properly dark** under DPMS — not black-but-backlit, which glows
+   grey through mirror film?
+2. Does it re-sync reliably, 20 blank/wake cycles in a row?
+3. Does it come back to a picture after mains loss, **without a button press**?
+   Neither this vendor nor any competitor documents this, and it's unrecoverable
+   once the mirror is assembled.
+4. Is 350 cd/m² credible?
+5. Actual outline dimensions, and where the active area sits within them —
+   portable monitors have asymmetric bezels, so centre the *active area*, not the
+   panel outline.
+
+Mount it so the **ports and OSD buttons end up at the bottom** after rotation —
+cable routing is easier and a power button sealed at the top behind glass is a
+problem if test 3 fails.
+
+### Graphics platform: EGLFS vs wlroots compositor
+
+Still open; see `PLAN.md` §3a. Resolved by Spike S1.
+
+Relevant finding from research: **DDC/CI brightness control is likely a dead end**
+on cheap portable monitors. There's an open ddcutil issue for Arzopa units where
+EDID reads fine but DDC/CI never responds. That shortens the blanking fallback
+ladder in Risk 1 — expect to go straight from the private-Qt-API route to CEC or
+a MOSFET, skipping `ddcutil`.
+
+Consequently, **continuous brightness control should be assumed unavailable**.
+Implement dimming as a black overlay with variable opacity in QML. Full on/off
+via DPMS is a separate mechanism and works regardless of DDC/CI support.
+
+### Also unresolved
+
+- Panel aspect ratio confirmed 16:9, so 1080×1920 portrait holds. If a future
+  panel is 16:10, the layout budget in `PLAN.md` §2 changes.
+- DWD Warncell ID needs a one-time lookup.
+- BVG stop IDs, line whitelists, walk times and headsigns need filling in.
+
+---
+
+## Working preferences
+
+- **Sven wants to understand, not be handed answers** — especially for hardware.
+  Explain the mechanism.
+- **Be explicit about confidence.** Distinguish what's verified against primary
+  sources from what's inference. He checks, and has caught errors.
+- Prefer primary sources for anything electrical:
+  - [Raspberry Pi GPIO docs](https://www.raspberrypi.com/documentation/computers/raspberry-pi.html#gpio)
+  - [pinout.xyz](https://pinout.xyz/)
+  - [Grove PIR wiki](https://wiki.seeedstudio.com/Grove-PIR_Motion_Sensor/)
+  - [Grove SHT31 wiki](https://wiki.seeedstudio.com/Grove-Temperature-Humidity-Sensor-SHT3x/)
+- Note that **libgpiod v1 and v2 differ substantially** and most tutorials online
+  still show v1. This project uses v2.
+- Getting a wiring answer wrong costs a board. Getting a Qt answer wrong costs a
+  compile error. Calibrate caution accordingly.
