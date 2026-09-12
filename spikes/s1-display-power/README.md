@@ -95,26 +95,20 @@ cmake --build build -j2          # -j2 on 2 GB: -j4 can OOM the linker
 
 ### Keyboard control
 
-Type these **in the SSH session** (or on a USB keyboard plugged into the Pi —
-both routes are wired to the same actions):
+Type these **in the SSH session**, each followed by Enter:
 
 | Key | Action |
 | --- | --- |
 | `5` | Toggle display power |
 | `r` | Rotate the canvas by 90° — compare orientations without restarting |
 | `f` | Toggle fit-to-screen (scales up as well as down) |
-| `i` | Reprint current state |
 | `q` | Quit, restoring power |
 
-Keys arrive as single presses, no Enter needed: the terminal is put into
-non-canonical mode (`ICANON` and `ECHO` cleared) so bytes are delivered as
-struck instead of being line-buffered by the kernel. `ISIG` is left on, so
-Ctrl-C still triggers the clean shutdown that restores power. Settings are
-restored on exit — if you ever `kill -9` it and the terminal stops echoing, type
-`reset`.
-
-Keys need a real terminal. Under a systemd unit or piped input the app says so
-and carries on without them.
+Qt's own key handling doesn't see these. Under EGLFS Qt reads keyboards from
+`/dev/input` — hardware plugged into the Pi — whereas keys typed over SSH arrive
+as bytes on the process's stdin. A single `QSocketNotifier` on stdin in `main()`
+folds that fd into Qt's event loop, so reading never blocks the UI. That's the
+whole implementation: no extra class, no terminal-mode fiddling.
 
 **For the standby question, use `--manual`:**
 

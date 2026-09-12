@@ -12,34 +12,6 @@ Window {
     color: "black"
     title: "SmartMirror S1 — display power + rotation"
 
-    // Key handling for a USB keyboard plugged into the Pi. The SSH route goes
-    // through KeyboardInput (stdin) in C++ instead; both are wired to the same
-    // actions, so either works.
-    Item {
-        anchors.fill: parent
-        focus: true
-        Keys.onPressed: (event) => {
-            switch (event.key) {
-            case Qt.Key_5:
-                Diag.requestTogglePower();
-                event.accepted = true;
-                break;
-            case Qt.Key_R:
-                Diag.requestRotate();
-                event.accepted = true;
-                break;
-            case Qt.Key_F:
-                Diag.requestToggleFit();
-                event.accepted = true;
-                break;
-            case Qt.Key_Q:
-                Qt.quit();
-                event.accepted = true;
-                break;
-            }
-        }
-    }
-
     // ======================================================================
     // THE ROTATION WRAPPER
     //
@@ -272,12 +244,12 @@ Window {
                 Key { text: "EGLFS_ROTATION env" }
                 Val {
                     text: Diag.eglfsRotationEnv
-                    color: (Diag.eglfsRotationEnv !== "(not set)" && !Diag.screenIsPortrait)
+                    color: (Diag.eglfsRotationEnv !== "(not set)" && Diag.screenIsLandscape)
                            ? "#ff4d4d" : "white"
                 }
 
                 Key { text: "Qt sees screen as" }
-                Val { text: Diag.screenIsPortrait ? "portrait" : "landscape" }
+                Val { text: Diag.screenIsLandscape ? "landscape" : "portrait" }
 
                 Key { text: "canvas" }
                 Val {

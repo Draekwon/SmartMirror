@@ -189,7 +189,28 @@ Note also that **Qt 6.8.3 is a patch release of the 6.8 LTS**: patch releases ca
 | RAM / compositing | Direct to GPU | One extra compositing pass — negligible for a static scene |
 | Risk | Concentrated in the private-API hack | Spread across more components, but each is documented |
 
-**Leaning:** the Wayland route — but for **blanking alone**, not rotation. Rotation turned out to be a solved one-liner under EGLFS (see above) and free under Wayland, so it barely moves the needle. What does is that EGLFS forces blanking onto version-pinned *private* Qt API with a four-deep fallback ladder, while a wlroots compositor makes it `wlopm --off` against a documented protocol. **Let Spike S1 decide this; S2 is now mostly confirmation.**
+> ### ✅ S1 RESULT (2026-09-12): EGLFS blanking WORKS
+>
+> Confirmed on the Pi against a 4K test monitor: the private
+> `QPlatformScreen::setPowerState()` route blanks the display and brings it
+> back. **This resolves Risk 1** — the four-deep fallback ladder (ddcutil → CEC
+> → MOSFET) is not needed, and the main argument for adding a compositor is
+> gone. The remaining cost of EGLFS is the version-pinned private header, which
+> is a build concern rather than a "does it work at all" risk.
+>
+> Not yet tested on the actual Xyvolve panel (still undelivered), so the
+> *monitor-side* questions stay open: properly dark vs. black-but-backlit,
+> 20-cycle re-sync, mains-loss recovery, wake latency.
+>
+> **Rotation: still untested.** The first attempt showed no rotation, but that
+> was a bug in the spike, not a finding: `QML_SINGLETON` on a publicly
+> default-constructible class made the QML engine build its *own* `Diagnostics`
+> instance, so QML read defaults forever and the rotation value never reached
+> the scene. Fixed by registering the one C++-owned instance explicitly with
+> `qmlRegisterSingletonInstance()`. Re-run S2 before drawing any conclusion
+> about whether the wrapper works under EGLFS.
+
+**Earlier leaning (now weakened by the S1 result):** the Wayland route — but for **blanking alone**, not rotation. Rotation turned out to be a solved one-liner under EGLFS (see above) and free under Wayland, so it barely moves the needle. What does is that EGLFS forces blanking onto version-pinned *private* Qt API with a four-deep fallback ladder, while a wlroots compositor makes it `wlopm --off` against a documented protocol. **Let Spike S1 decide this; S2 is now mostly confirmation.**
 
 ### Why this doesn't block M0
 
@@ -327,7 +348,9 @@ Two notes on sequencing the motion work: build the `awake` gate *before* the fir
 
 ## 6. Risks and footguns
 
-1. **Display power is the single biggest hardware risk — and it's mostly a consequence of choosing EGLFS.** Under EGLFS the app is DRM master, so `vcgencmd display_power` returns `-1` and nothing external can touch DRM; the only path left is Qt's **private** `QPlatformScreen::setPowerState(PowerStateOff)`, needing a version-pinned private include dir (`${QT_INCLUDE}/QtGui/<ver>/QtGui`), breakable by an apt Qt upgrade — guard with `#if QT_VERSION`. Expect to need `QT_QPA_EGLFS_ALWAYS_SET_MODE=1` to get the panel back. Under a wlroots compositor this risk largely disappears (`wlopm --off`). **Spike S1 resolves it before any app code depends on it.** Fallback ladder either way: `ddcutil` DDC/CI → CEC standby → MOSFET on the panel's 12 V line → render black (worst: a lit black LCD glows visibly grey through mirror film).
+1. ~~**Display power is the single biggest hardware risk.**~~ **RESOLVED 2026-09-12 — EGLFS blanking works on the Pi** (see §3a). Kept below for the mechanism and because the *monitor-side* questions are still open until the Xyvolve arrives.
+
+   Original text: **it's mostly a consequence of choosing EGLFS.** Under EGLFS the app is DRM master, so `vcgencmd display_power` returns `-1` and nothing external can touch DRM; the only path left is Qt's **private** `QPlatformScreen::setPowerState(PowerStateOff)`, needing a version-pinned private include dir (`${QT_INCLUDE}/QtGui/<ver>/QtGui`), breakable by an apt Qt upgrade — guard with `#if QT_VERSION`. Expect to need `QT_QPA_EGLFS_ALWAYS_SET_MODE=1` to get the panel back. Under a wlroots compositor this risk largely disappears (`wlopm --off`). **Spike S1 resolves it before any app code depends on it.** Fallback ladder either way: `ddcutil` DDC/CI → CEC standby → MOSFET on the panel's 12 V line → render black (worst: a lit black LCD glows visibly grey through mirror film).
 2. **Portrait — downgraded from risk to detail (§3a).** Confirmed against **Qt 6.11** docs that `QT_QPA_EGLFS_ROTATION` does not apply to Qt Quick, and that this is architectural rather than an unfixed bug, so no Qt version (6.8.3 included) changes it. Under EGLFS rotation is a one-line QML wrapper that *is* the correct render-to-texture rotation; under Wayland the compositor does it. Author all QML portrait-first from M0 and keep the wrapper behind one `--rotate` flag. The still-untested claim is whether VC4's HDMI connector exposes a 90° plane rotation — that's Spike S2, and it's a nice-to-have, not a blocker.
 3. **EGLFS with no fontconfig fonts = invisible text.** Classic Lite-image trap. Bundle the font in the qrc.
 4. **Resolve the gpiochip by label, never by index** (`pinctrl-bcm2711` on the Pi 4; a Pi 5 would be `pinctrl-rp1` and renumbered). Costs one helper function and makes the sensor code hardware-independent.

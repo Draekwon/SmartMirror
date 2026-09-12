@@ -1,6 +1,5 @@
 #include "Diagnostics.h"
 #include "DisplayPower.h"
-#include "Keyboard.h"
 
 #include <QCommandLineParser>
 #include <QDateTime>
@@ -8,11 +7,13 @@
 #include <QGuiApplication>
 #include <QQmlApplicationEngine>
 #include <QScreen>
+#include <QSocketNotifier>
 #include <QTextStream>
 #include <QTimer>
 
 #include <atomic>
 #include <csignal>
+#include <unistd.h>
 #include <memory>
 
 // ---------------------------------------------------------------------------
@@ -271,7 +272,7 @@ int main(int argc, char *argv[])
     // -----------------------------------------------------------------------
     QScreen *screen = app.primaryScreen();
     const QRect geo = screen ? screen->geometry() : QRect();
-    const bool screenIsPortrait = geo.height() > geo.width();
+    const bool screenIsLandscape = geo.width() >= geo.height();
     const bool onDevice = (app.platformName() == QLatin1String("eglfs"));
 
     // On eglfs the window always fills the screen; elsewhere honour --window.
@@ -302,7 +303,9 @@ int main(int argc, char *argv[])
     // per Qt's docs, ignored it for Qt Quick.
     const QByteArray rotEnv = qgetenv("QT_QPA_EGLFS_ROTATION");
 
-    Diagnostics *diag = Diagnostics::instance();
+    // Exactly one Diagnostics, owned here, handed to QML further down.
+    Diagnostics diagnostics;
+    Diagnostics *diag = &diagnostics;
     diag->setPlatformInfo(
         app.platformName(),
         screen ? screen->name() : QStringLiteral("(none)"),
@@ -312,7 +315,7 @@ int main(int argc, char *argv[])
                      .arg(screen->physicalSize().height(), 0, 'f', 0)
                : QStringLiteral("?"),
         screen ? screen->devicePixelRatio() : 1.0,
-        screenIsPortrait);
+        screenIsLandscape);
     diag->setEglfsRotationEnv(rotEnv.isEmpty() ? QStringLiteral("(not set)")
                                                : QString::fromLatin1(rotEnv));
     diag->setCanvas(canvasW, canvasH, rotateDeg, fit);
@@ -337,9 +340,9 @@ int main(int argc, char *argv[])
     line();
     line(QStringLiteral(" -- rotation (spike S2) ----------------------------------------"));
     line(QStringLiteral(" QT_QPA_EGLFS_ROTATION : %1").arg(diag->property("eglfsRotationEnv").toString()));
-    line(QStringLiteral(" Qt reports screen as  : %1").arg(screenIsPortrait
-             ? QStringLiteral("PORTRAIT") : QStringLiteral("LANDSCAPE")));
-    if (!rotEnv.isEmpty() && !screenIsPortrait) {
+    line(QStringLiteral(" Qt reports screen as  : %1").arg(screenIsLandscape
+             ? QStringLiteral("LANDSCAPE") : QStringLiteral("PORTRAIT")));
+    if (!rotEnv.isEmpty() && screenIsLandscape) {
         line(QStringLiteral(" ==> QT_QPA_EGLFS_ROTATION=%1 was set, yet Qt still reports a")
                  .arg(QString::fromLatin1(rotEnv)));
         line(QStringLiteral("     LANDSCAPE screen. That is the documented behaviour: the"));
@@ -408,6 +411,12 @@ int main(int argc, char *argv[])
 
     // -----------------------------------------------------------------------
     QQmlApplicationEngine engine;
+
+    // Hand QML the object we already built. This must happen before the QML is
+    // loaded. Registering the instance (rather than letting the engine
+    // construct its own) is the whole point -- see the comment in Diagnostics.h.
+    qmlRegisterSingletonInstance("SpikeDisplayPower", 1, 0, "Diag", diag);
+
     engine.loadFromModule("SpikeDisplayPower", "Main");
     if (engine.rootObjects().isEmpty()) {
         line(QStringLiteral("FATAL: QML failed to load."));
@@ -416,8 +425,14 @@ int main(int argc, char *argv[])
 
     // -----------------------------------------------------------------------
     // Keyboard control.
+    //
+    // Keys typed in the ssh session arrive on this process's stdin, not on
+    // /dev/input, so Qt's own key handling never sees them -- it reads input
+    // devices attached to the Pi. QSocketNotifier folds the fd into the event
+    // loop so we never block the UI on read().
+    //
+    // stdin stays line-buffered, so press the key and then Enter.
     // -----------------------------------------------------------------------
-    KeyboardInput keyboard;
     bool displayOn = true;
 
     auto togglePower = [&] {
@@ -457,58 +472,29 @@ int main(int argc, char *argv[])
                                                    : QStringLiteral("off")));
     };
 
-    auto printKeyHelp = [&] {
-        line(QStringLiteral(" keys:  5 = toggle display power     r = rotate 90 deg"));
-        line(QStringLiteral("        f = toggle fit-to-screen     i = reprint state"));
-        line(QStringLiteral("        q = quit (restores power)"));
-    };
-
-    // A keyboard attached to the Pi comes in via QML instead of stdin.
-    QObject::connect(diag, &Diagnostics::togglePowerRequested, &app, [&] { togglePower(); });
-    QObject::connect(diag, &Diagnostics::rotateRequested, &app, [&] { rotate(); });
-    QObject::connect(diag, &Diagnostics::toggleFitRequested, &app, [&] { toggleFit(); });
-
-    QObject::connect(&keyboard, &KeyboardInput::keyPressed, &app, [&](char key) {
-        switch (key) {
-        case '5':
-            togglePower();
-            break;
-        case 'r':
-        case 'R':
-            rotate();
-            break;
-        case 'f':
-        case 'F':
-            toggleFit();
-            break;
-        case 'i':
-        case 'I':
-            line(QStringLiteral("[%1] rotation %2 deg, fit %3, power %4, read-back %5")
-                     .arg(stamp())
-                     .arg(diag->rotateDeg())
-                     .arg(diag->fitToWindow() ? QStringLiteral("on") : QStringLiteral("off"),
-                          displayOn ? QStringLiteral("on") : QStringLiteral("off"),
-                          diag->lastReadBack()));
-            break;
-        case 'q':
-        case 'Q':
-            line();
-            line(QStringLiteral("[%1] quit requested").arg(stamp()));
-            app.quit();
-            break;
-        default:
-            break;
+    QSocketNotifier stdinNotifier(STDIN_FILENO, QSocketNotifier::Read);
+    QObject::connect(&stdinNotifier, &QSocketNotifier::activated, &app, [&] {
+        char buf[64];
+        const ssize_t n = ::read(STDIN_FILENO, buf, sizeof(buf));
+        if (n <= 0) {
+            // EOF (stdin closed or /dev/null): stop listening, or the notifier
+            // would fire forever and spin the CPU.
+            stdinNotifier.setEnabled(false);
+            return;
+        }
+        for (ssize_t i = 0; i < n; ++i) {
+            switch (buf[i]) {
+            case '5': togglePower(); break;
+            case 'r': rotate();      break;
+            case 'f': toggleFit();   break;
+            case 'q': app.quit();    break;
+            default:                 break; // newlines and anything else
+            }
         }
     });
 
-    if (keyboard.isInteractive()) {
-        printKeyHelp();
-        line();
-    } else {
-        line(QStringLiteral(" stdin is not a terminal, so keyboard control is unavailable."));
-        line(QStringLiteral(" Run it from an interactive shell (e.g. over ssh) to use keys."));
-        line();
-    }
+    line(QStringLiteral(" keys (press, then Enter):  5 power   r rotate 90   f fit   q quit"));
+    line();
 
     // -----------------------------------------------------------------------
     CycleRunner runner(power.get(), diag, onSeconds, offSeconds, cycles, exitAfter);
