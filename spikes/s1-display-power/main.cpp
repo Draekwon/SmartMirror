@@ -1,5 +1,6 @@
 #include "Diagnostics.h"
 #include "DisplayPower.h"
+#include "Keyboard.h"
 
 #include <QCommandLineParser>
 #include <QDateTime>
@@ -230,9 +231,12 @@ int main(int argc, char *argv[])
         "that does not fit should be visibly clipped, because that is the finding.");
     QCommandLineOption noFitOpt("no-fit", "Never scale the canvas. See --fit.");
     QCommandLineOption exitOpt("exit-after", "Quit as soon as the cycles finish.");
+    QCommandLineOption manualOpt({"m", "manual"},
+        "Skip the automatic cycle and drive the display with the keyboard. Best "
+        "for letting a monitor reach its own standby timeout.");
 
     parser.addOptions({rotateOpt, onOpt, offOpt, cyclesOpt, backendOpt,
-                       windowOpt, canvasOpt, fitOpt, noFitOpt, exitOpt});
+                       windowOpt, canvasOpt, fitOpt, noFitOpt, exitOpt, manualOpt});
     parser.process(app);
 
     auto parseSize = [](const QString &s, int dw, int dh, int *w, int *h) {
@@ -250,6 +254,7 @@ int main(int argc, char *argv[])
     const int offSeconds = qMax(1, parser.value(offOpt).toInt());
     const int cycles = qMax(1, parser.value(cyclesOpt).toInt());
     const bool exitAfter = parser.isSet(exitOpt);
+    const bool manual = parser.isSet(manualOpt);
 
     int canvasW = 1080, canvasH = 1920;
     parseSize(parser.value(canvasOpt), 1080, 1920, &canvasW, &canvasH);
@@ -345,6 +350,17 @@ int main(int argc, char *argv[])
     line(QStringLiteral(" QML canvas            : %1 x %2, rotation %3 deg%4")
              .arg(canvasW).arg(canvasH).arg(rotateDeg)
              .arg(fit ? QStringLiteral(", scaled to fit") : QString()));
+    line(QStringLiteral(" Orientation           : %1 canvas on %2 screen -> %3")
+             .arg(canvasH > canvasW ? QStringLiteral("portrait") : QStringLiteral("landscape"),
+                  winW >= winH ? QStringLiteral("landscape") : QStringLiteral("portrait"),
+                  diag->orientationMatches() ? QStringLiteral("MATCHED")
+                                             : QStringLiteral("MISMATCHED")));
+    if (winW > 1920 || winH > 1920) {
+        line(QStringLiteral("     NOTE: this screen is bigger than 1920x1080, so a 1080x1920"));
+        line(QStringLiteral("     canvas fits in BOTH orientations and nothing gets clipped."));
+        line(QStringLiteral("     Judge rotation by the Orientation line above and by whether"));
+        line(QStringLiteral("     the on-screen text reads sideways — not by clipping."));
+    }
     line();
     line(QStringLiteral(" -- blanking (spike S1) ----------------------------------------"));
     line(QStringLiteral(" Desktop               : %1")
@@ -398,9 +414,112 @@ int main(int argc, char *argv[])
         return 1;
     }
 
+    // -----------------------------------------------------------------------
+    // Keyboard control.
+    // -----------------------------------------------------------------------
+    KeyboardInput keyboard;
+    bool displayOn = true;
+
+    auto togglePower = [&] {
+        displayOn = !displayOn;
+        line();
+        line(QStringLiteral("[%1] %2 requesting POWER %3")
+                 .arg(stamp(),
+                      displayOn ? QStringLiteral("<<<") : QStringLiteral(">>>"),
+                      displayOn ? QStringLiteral("ON") : QStringLiteral("OFF")));
+        const bool ok = power->setPowerOn(displayOn);
+        const QString readBack = power->readBackState();
+        diag->setLastReadBack(readBack);
+        diag->setPhase(displayOn ? QStringLiteral("DISPLAY ON")
+                                 : QStringLiteral("DISPLAY OFF"));
+        line(QStringLiteral("      request issued: %1")
+                 .arg(ok ? QStringLiteral("ok") : QStringLiteral("FAILED")));
+        line(QStringLiteral("      state read back: %1").arg(readBack));
+        if (!displayOn) {
+            line(QStringLiteral("      Leave it off for a minute or two — a monitor decides"));
+            line(QStringLiteral("      on its own timer whether a dead signal means standby."));
+        }
+    };
+
+    auto rotate = [&] {
+        diag->setRotateDeg(diag->rotateDeg() + 90);
+        line(QStringLiteral("[%1] rotation -> %2 deg   (orientation %3)")
+                 .arg(stamp())
+                 .arg(diag->rotateDeg())
+                 .arg(diag->orientationMatches() ? QStringLiteral("MATCHED")
+                                                 : QStringLiteral("MISMATCHED")));
+    };
+
+    auto toggleFit = [&] {
+        diag->setFitToWindow(!diag->fitToWindow());
+        line(QStringLiteral("[%1] fit-to-screen -> %2")
+                 .arg(stamp(), diag->fitToWindow() ? QStringLiteral("on")
+                                                   : QStringLiteral("off")));
+    };
+
+    auto printKeyHelp = [&] {
+        line(QStringLiteral(" keys:  5 = toggle display power     r = rotate 90 deg"));
+        line(QStringLiteral("        f = toggle fit-to-screen     i = reprint state"));
+        line(QStringLiteral("        q = quit (restores power)"));
+    };
+
+    // A keyboard attached to the Pi comes in via QML instead of stdin.
+    QObject::connect(diag, &Diagnostics::togglePowerRequested, &app, [&] { togglePower(); });
+    QObject::connect(diag, &Diagnostics::rotateRequested, &app, [&] { rotate(); });
+    QObject::connect(diag, &Diagnostics::toggleFitRequested, &app, [&] { toggleFit(); });
+
+    QObject::connect(&keyboard, &KeyboardInput::keyPressed, &app, [&](char key) {
+        switch (key) {
+        case '5':
+            togglePower();
+            break;
+        case 'r':
+        case 'R':
+            rotate();
+            break;
+        case 'f':
+        case 'F':
+            toggleFit();
+            break;
+        case 'i':
+        case 'I':
+            line(QStringLiteral("[%1] rotation %2 deg, fit %3, power %4, read-back %5")
+                     .arg(stamp())
+                     .arg(diag->rotateDeg())
+                     .arg(diag->fitToWindow() ? QStringLiteral("on") : QStringLiteral("off"),
+                          displayOn ? QStringLiteral("on") : QStringLiteral("off"),
+                          diag->lastReadBack()));
+            break;
+        case 'q':
+        case 'Q':
+            line();
+            line(QStringLiteral("[%1] quit requested").arg(stamp()));
+            app.quit();
+            break;
+        default:
+            break;
+        }
+    });
+
+    if (keyboard.isInteractive()) {
+        printKeyHelp();
+        line();
+    } else {
+        line(QStringLiteral(" stdin is not a terminal, so keyboard control is unavailable."));
+        line(QStringLiteral(" Run it from an interactive shell (e.g. over ssh) to use keys."));
+        line();
+    }
+
+    // -----------------------------------------------------------------------
     CycleRunner runner(power.get(), diag, onSeconds, offSeconds, cycles, exitAfter);
-    // Give the scene one moment to appear before starting the clock.
-    QTimer::singleShot(500, [&runner] { runner.start(); });
+    if (manual) {
+        diag->setPhase(QStringLiteral("MANUAL — press 5"));
+        line(QStringLiteral("[%1] manual mode: no automatic cycle. Press 5 to toggle.")
+                 .arg(stamp()));
+    } else {
+        // Give the scene one moment to appear before starting the clock.
+        QTimer::singleShot(500, [&runner] { runner.start(); });
+    }
 
     return app.exec();
 }

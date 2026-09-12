@@ -33,10 +33,25 @@ class Diagnostics : public QObject
     // --- canvas / rotation -------------------------------------------------
     Q_PROPERTY(int  canvasWidth   MEMBER m_canvasWidth   CONSTANT)
     Q_PROPERTY(int  canvasHeight  MEMBER m_canvasHeight  CONSTANT)
-    Q_PROPERTY(int  rotateDeg     MEMBER m_rotateDeg     CONSTANT)
-    Q_PROPERTY(bool fitToWindow   MEMBER m_fitToWindow   CONSTANT)
     Q_PROPERTY(int  windowWidth   MEMBER m_windowWidth   CONSTANT)
     Q_PROPERTY(int  windowHeight  MEMBER m_windowHeight  CONSTANT)
+
+    // Live-adjustable from the keyboard, so you can compare orientations
+    // without restarting -- hence NOTIFY rather than CONSTANT.
+    Q_PROPERTY(int  rotateDeg   READ rotateDeg   NOTIFY viewChanged)
+    Q_PROPERTY(bool fitToWindow READ fitToWindow NOTIFY viewChanged)
+
+    /*
+     * Orientation verdict, computed in C++.
+     *
+     * This exists because the "does the canvas fit" test is only meaningful on
+     * a 1920x1080 target. On a 4K screen a 1080x1920 canvas fits in BOTH
+     * orientations, so nothing clips and fit tells you nothing. Comparing the
+     * two aspect ratios directly works at any resolution.
+     */
+    Q_PROPERTY(bool screenIsLandscape MEMBER m_screenIsLandscape CONSTANT)
+    Q_PROPERTY(bool canvasIsPortrait  MEMBER m_canvasIsPortrait  CONSTANT)
+    Q_PROPERTY(bool orientationMatches READ orientationMatches NOTIFY viewChanged)
 
     // --- power backend -----------------------------------------------------
     Q_PROPERTY(QString backendName   MEMBER m_backendName   CONSTANT)
@@ -71,6 +86,33 @@ public:
     void setWindowSize(int w, int h);
     void setBackend(const QString &name, const QString &detail);
 
+    int rotateDeg() const { return m_rotateDeg; }
+    bool fitToWindow() const { return m_fitToWindow; }
+
+    /*
+     * True when the rotated canvas ends up the same way round as the screen.
+     * A portrait canvas on a landscape screen needs a quarter turn; a portrait
+     * canvas on a portrait screen needs none.
+     */
+    bool orientationMatches() const
+    {
+        const bool quarterTurn = (m_rotateDeg % 180) != 0;
+        const bool effectivelyPortrait = quarterTurn ? !m_canvasIsPortrait : m_canvasIsPortrait;
+        return effectivelyPortrait != m_screenIsLandscape;
+    }
+
+    void setRotateDeg(int deg);
+    void setFitToWindow(bool fit);
+
+    /*
+     * Actions QML can request, for the case where a real keyboard is plugged
+     * into the Pi. main.cpp connects these to the same handlers as the stdin
+     * keys, so both input routes behave identically.
+     */
+    Q_INVOKABLE void requestTogglePower() { Q_EMIT togglePowerRequested(); }
+    Q_INVOKABLE void requestRotate()      { Q_EMIT rotateRequested(); }
+    Q_INVOKABLE void requestToggleFit()   { Q_EMIT toggleFitRequested(); }
+
     QString phase() const { return m_phase; }
     int secondsLeft() const { return m_secondsLeft; }
     int cycleIndex() const { return m_cycleIndex; }
@@ -86,6 +128,10 @@ public:
 
 Q_SIGNALS:
     void stateChanged();
+    void viewChanged();
+    void togglePowerRequested();
+    void rotateRequested();
+    void toggleFitRequested();
 
 private:
     QString m_platformName;
@@ -95,6 +141,8 @@ private:
     qreal   m_devicePixelRatio = 1.0;
     QString m_eglfsRotationEnv;
     bool    m_screenIsPortrait = false;
+    bool    m_screenIsLandscape = true;
+    bool    m_canvasIsPortrait = true;
 
     int  m_canvasWidth  = 1080;
     int  m_canvasHeight = 1920;

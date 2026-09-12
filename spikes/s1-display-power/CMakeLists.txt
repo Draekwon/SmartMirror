@@ -32,6 +32,8 @@ qt_add_executable(s1-display-power
     main.cpp
     DisplayPower.h
     DisplayPower.cpp
+    Keyboard.h
+    Keyboard.cpp
 )
 
 qt_add_qml_module(s1-display-power

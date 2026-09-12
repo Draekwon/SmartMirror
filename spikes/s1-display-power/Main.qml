@@ -12,6 +12,34 @@ Window {
     color: "black"
     title: "SmartMirror S1 — display power + rotation"
 
+    // Key handling for a USB keyboard plugged into the Pi. The SSH route goes
+    // through KeyboardInput (stdin) in C++ instead; both are wired to the same
+    // actions, so either works.
+    Item {
+        anchors.fill: parent
+        focus: true
+        Keys.onPressed: (event) => {
+            switch (event.key) {
+            case Qt.Key_5:
+                Diag.requestTogglePower();
+                event.accepted = true;
+                break;
+            case Qt.Key_R:
+                Diag.requestRotate();
+                event.accepted = true;
+                break;
+            case Qt.Key_F:
+                Diag.requestToggleFit();
+                event.accepted = true;
+                break;
+            case Qt.Key_Q:
+                Qt.quit();
+                event.accepted = true;
+                break;
+            }
+        }
+    }
+
     // ======================================================================
     // THE ROTATION WRAPPER
     //
@@ -43,17 +71,22 @@ Window {
                                                   window.height / occupiedHeight)
         readonly property bool fitsNatively: fitScale >= 0.999
 
-        // Deliberately NOT scaled unless --fit is given: a canvas that doesn't
-        // fit should be visibly clipped, because that is the finding.
-        scale: Diag.fitToWindow ? Math.min(1.0, fitScale) : 1.0
+        // Fit scales BOTH ways -- up as well as down. Scaling up matters on a
+        // screen larger than the canvas (a 4K test monitor), where a 1080x1920
+        // canvas would otherwise sit as a small island in the middle and the
+        // rotation would be hard to judge.
+        scale: Diag.fitToWindow ? fitScale : 1.0
 
         // ------------------------------------------------------------------
         // Frame. If you can't see all four red edges, the canvas doesn't fit.
         // ------------------------------------------------------------------
+        // Border colour now tracks ORIENTATION, not fit. Fit is useless as a
+        // signal on a screen bigger than the canvas, where both orientations
+        // fit and nothing ever clips.
         Rectangle {
             anchors.fill: parent
             color: "black"
-            border.color: canvas.fitsNatively ? "#33ff88" : "#ff4d4d"
+            border.color: Diag.orientationMatches ? "#33ff88" : "#ff4d4d"
             border.width: 8
         }
 
@@ -176,16 +209,34 @@ Window {
                 Text {
                     width: parent.width
                     wrapMode: Text.WordWrap
-                    text: canvas.fitsNatively
-                          ? "✓ Canvas fits the screen natively. All four frame edges "
-                            + "should be visible."
-                          : "✗ Canvas does NOT fit (needs " + canvas.fitScale.toFixed(3)
-                            + "× to fit). The frame is clipped — this is what happens "
-                            + "when a portrait canvas is painted unrotated onto a "
-                            + "landscape screen."
-                    color: canvas.fitsNatively ? "#33ff88" : "#ff4d4d"
+                    text: Diag.orientationMatches
+                          ? "✓ Rotation " + Diag.rotateDeg + "° puts the "
+                            + (Diag.canvasIsPortrait ? "portrait" : "landscape")
+                            + " canvas the same way round as the "
+                            + (Diag.screenIsLandscape ? "landscape" : "portrait")
+                            + " screen. If you are reading this comfortably, "
+                            + "rotation works."
+                          : "✗ Rotation " + Diag.rotateDeg + "° leaves a "
+                            + (Diag.canvasIsPortrait ? "portrait" : "landscape")
+                            + " canvas on a "
+                            + (Diag.screenIsLandscape ? "landscape" : "portrait")
+                            + " screen. Press r. If this text is upright and the "
+                            + "screen is landscape, no rotation was applied."
+                    color: Diag.orientationMatches ? "#33ff88" : "#ff4d4d"
                     font.pixelSize: 34
                     font.weight: Font.Medium
+                    lineHeight: 1.25
+                }
+                Text {
+                    width: parent.width
+                    wrapMode: Text.WordWrap
+                    visible: canvas.fitScale > 1.05
+                    text: "Screen is larger than the canvas (fit ×"
+                          + canvas.fitScale.toFixed(2) + "), so the canvas fits in "
+                          + "either orientation and clipping proves nothing here. "
+                          + "Press f to scale it up and fill the screen."
+                    color: "#ffb000"
+                    font.pixelSize: 26
                     lineHeight: 1.25
                 }
             }
@@ -239,6 +290,19 @@ Window {
 
                 Key { text: "state read back" }
                 Val { text: Diag.lastReadBack }
+            }
+
+            Rectangle { width: parent.width; height: 2; color: "#333333" }
+
+            Text {
+                width: parent.width
+                wrapMode: Text.WordWrap
+                text: "KEYS   5 toggle power   ·   r rotate 90°   ·   f fit   ·   q quit\n"
+                      + "Type them in the ssh session, or on a keyboard plugged into the Pi."
+                color: "#ffb000"
+                font.pixelSize: 26
+                font.weight: Font.Medium
+                lineHeight: 1.35
             }
 
             Rectangle { width: parent.width; height: 2; color: "#333333" }

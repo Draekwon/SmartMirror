@@ -10,7 +10,46 @@ test pattern you read off the physical panel.
 
 ---
 
-## Build
+## On the Pi: just use the script
+
+```bash
+./run.sh                 # build, then run with the right Pi settings
+./run.sh --manual        # ...and drive the display with the keyboard
+./run.sh --cycles 20     # ...and run the re-sync reliability test
+./run.sh --no-build      # skip the build, just run
+./run.sh --clean         # delete the build dir first
+```
+
+Unrecognised arguments pass straight through to the app, so `./run.sh --help`
+lists the app's own options.
+
+It handles the things that are easy to get wrong:
+
+- **Picks the right DRM device.** The Pi 4 exposes the GPU as *two* `/dev/dri`
+  nodes — one for 3D (v3d), one for display (vc4) — and the kernel makes no
+  promise about which is `card0` and which is `card1`. If Qt opens the
+  render-only node you get a **silent black screen with no error**. The script
+  finds the display node by looking for connector entries in
+  `/sys/class/drm/<card>-*` (only the display node has them, so no `modetest`
+  needed) and pins it via a generated `QT_QPA_EGLFS_KMS_CONFIG`. It also prints
+  each connector's status, which tells you at a glance which HDMI port your
+  monitor is on.
+- Sets `QT_QPA_EGLFS_ALWAYS_SET_MODE=1`, which you are likely to need to get the
+  panel back *after* a DPMS off.
+- Builds with `-j2` (higher can OOM the linker on 2 GB) and uses `ccache` if
+  present.
+- Names the build dir `build-$(uname -m)`, so a host build dir and a Pi build
+  dir can never be confused — CMake bakes absolute compiler paths into
+  `CMakeCache.txt` and they don't travel.
+- Warns if you're missing the `video`/`render` groups, which otherwise surfaces
+  as a cryptic EGL failure.
+
+`QT_QPA_PLATFORM` is only defaulted, not forced, so
+`QT_QPA_PLATFORM=wayland ./run.sh` works for sanity-checking on the desktop.
+
+---
+
+## Manual build
 
 ### Desktop (Bazzite, Qt 6.8.3 from the online installer)
 
@@ -52,6 +91,41 @@ cmake --build build -j2          # -j2 on 2 GB: -j4 can OOM the linker
 | `--window <WxH>` | `1280x720` | Window size off-device (ignored on eglfs) |
 | `--fit` / `--no-fit` | on off-device, off on eglfs | Scale canvas to fit. Off on the device so a canvas that doesn't fit is *visibly clipped* — that's the finding |
 | `--exit-after` | off | Quit when cycles finish instead of staying up |
+| `--manual` / `-m` | off | Skip the automatic cycle; drive the display from the keyboard |
+
+### Keyboard control
+
+Type these **in the SSH session** (or on a USB keyboard plugged into the Pi —
+both routes are wired to the same actions):
+
+| Key | Action |
+| --- | --- |
+| `5` | Toggle display power |
+| `r` | Rotate the canvas by 90° — compare orientations without restarting |
+| `f` | Toggle fit-to-screen (scales up as well as down) |
+| `i` | Reprint current state |
+| `q` | Quit, restoring power |
+
+Keys arrive as single presses, no Enter needed: the terminal is put into
+non-canonical mode (`ICANON` and `ECHO` cleared) so bytes are delivered as
+struck instead of being line-buffered by the kernel. `ISIG` is left on, so
+Ctrl-C still triggers the clean shutdown that restores power. Settings are
+restored on exit — if you ever `kill -9` it and the terminal stops echoing, type
+`reset`.
+
+Keys need a real terminal. Under a systemd unit or piped input the app says so
+and carries on without them.
+
+**For the standby question, use `--manual`:**
+
+```bash
+./build/s1-display-power -platform eglfs --manual
+```
+
+Press `5`, then **leave it off for a minute or two**. DPMS only removes the
+video signal; the monitor then decides on *its own* internal timer whether a
+dead signal means standby, typically several seconds, and some cheap panels
+never blank at all. A 10 s window is too short to conclude anything.
 
 ## ⚠️ Read this before running it on your desktop
 
@@ -144,10 +218,17 @@ QT_QPA_EGLFS_ROTATION=90 ./build/s1-display-power --rotate 0 --no-fit
 ```
 
 Expected result, and the point of the exercise: the console reports
-`QT_QPA_EGLFS_ROTATION : 90` and `Qt reports screen as : LANDSCAPE`, and the
-portrait canvas is painted unrotated onto the landscape surface, so the red frame
-is **clipped** — you can't see all four edges. That's the failure, made visible.
+`QT_QPA_EGLFS_ROTATION : 90` and `Qt reports screen as : LANDSCAPE`, while the
+`Orientation` line reads **MISMATCHED** and the frame border is red.
 (`--no-fit` is needed off-device because fitting is the default there.)
+
+> **On a screen larger than 1920×1080 — a 4K test monitor — do not judge
+> rotation by clipping.** A 1080×1920 canvas fits inside 3840×2160 in *both*
+> orientations, so nothing ever clips and the frame tells you nothing. Judge it
+> by the `Orientation` line, by the border colour, and by whether the on-screen
+> text reads sideways. Press `f` to scale the canvas up and fill the screen,
+> which makes the orientation obvious. The app prints a warning when it detects
+> this case.
 
 Then just:
 

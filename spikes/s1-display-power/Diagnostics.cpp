@@ -49,12 +49,34 @@ void Diagnostics::setCanvas(int w, int h, int rotateDeg, bool fitToWindow)
     m_canvasHeight = h;
     m_rotateDeg = rotateDeg;
     m_fitToWindow = fitToWindow;
+    m_canvasIsPortrait = h > w;
+    Q_EMIT viewChanged();
 }
 
 void Diagnostics::setWindowSize(int w, int h)
 {
     m_windowWidth = w;
     m_windowHeight = h;
+    m_screenIsLandscape = w >= h;
+    Q_EMIT viewChanged();
+}
+
+void Diagnostics::setRotateDeg(int deg)
+{
+    // Normalise to 0/90/180/270 so repeated cycling stays tidy.
+    int d = ((deg % 360) + 360) % 360;
+    if (m_rotateDeg == d)
+        return;
+    m_rotateDeg = d;
+    Q_EMIT viewChanged();
+}
+
+void Diagnostics::setFitToWindow(bool fit)
+{
+    if (m_fitToWindow == fit)
+        return;
+    m_fitToWindow = fit;
+    Q_EMIT viewChanged();
 }
 
 void Diagnostics::setBackend(const QString &name, const QString &detail)
