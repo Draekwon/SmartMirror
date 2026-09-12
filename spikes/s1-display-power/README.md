@@ -277,16 +277,19 @@ dark end vanishes at ~30 % transmission — this is the measurement behind the
 
 | # | Question | Result |
 | --- | --- | --- |
-| S1.1 | Panel goes properly dark (not black-but-backlit) | |
-| S1.2 | Survives 20 blank/wake cycles | |
-| S1.3 | Recovers after mains loss, no button press | |
-| S1.4 | Wake latency (power-on → readable image) | |
-| S1.5 | Winning backend (qt-private / wlopm / other) | |
-| S2.1 | `QT_QPA_EGLFS_ROTATION` ignored by Qt Quick (expect: yes) | |
-| S2.2 | Monitor OSD has rotation | |
-| S2.3 | HDMI connector exposes 90° rotation property | |
-| S2.4 | Wayland output transform gives a portrait QScreen | |
-| — | Grey ramp steps visible through film (of 10) | |
-| — | **Graphics platform decision** | |
+| S1.1 | Panel goes properly dark (not black-but-backlit) | pending — needs the Xyvolve |
+| S1.2 | Survives 20 blank/wake cycles | pending |
+| S1.3 | Recovers after mains loss, no button press | pending |
+| S1.4 | Wake latency (power-on → readable image) | pending |
+| S1.5 | Winning backend | **qt-private (`QPlatformScreen`) — works** |
+| S2.1 | `QT_QPA_EGLFS_ROTATION` ignored by Qt Quick | **yes, as documented** |
+| S2.2 | QML rotation wrapper works under EGLFS | **YES** |
+| S2.3 | Correct rotation value | **270°** on the test monitor; confirm on the real panel |
+| S2.4 | Monitor OSD has rotation | not needed |
+| — | Grey ramp steps visible through film (of 10) | pending — needs film |
+| — | **Graphics platform decision** | **EGLFS. No compositor.** |
+
+Both software questions are answered, so §3a is closed. What remains is
+monitor-specific and waits on delivery.
 
 Then write the outcome back into `PLAN.md` §3a and delete this spike.

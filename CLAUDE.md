@@ -231,8 +231,11 @@ build-time net only.
 
 ### The display (highest priority)
 
-The Xyvolve monitor is unverified on the things that decide the build. **These
-tests must happen inside Amazon's 30-day return window:**
+The software side is now proven (see "Graphics platform" below): the Pi can blank
+a display and render portrait. What is **not** proven is this specific monitor's
+behaviour. Run `spikes/s1-display-power/run.sh --manual` the day it arrives.
+
+**These tests must happen inside Amazon's 30-day return window:**
 
 1. Does it go **properly dark** under DPMS — not black-but-backlit, which glows
    grey through mirror film?
@@ -249,9 +252,29 @@ Mount it so the **ports and OSD buttons end up at the bottom** after rotation �
 cable routing is easier and a power button sealed at the top behind glass is a
 problem if test 3 fails.
 
-### Graphics platform: EGLFS vs wlroots compositor
+### Graphics platform: RESOLVED — EGLFS (2026-09-12)
 
-Still open; see `PLAN.md` §3a. Resolved by Spike S1.
+Spikes S1 and S2 both passed on the Pi, so **EGLFS it is** and no compositor is
+needed. Don't re-litigate this:
+
+- **Blanking works** via the private `QPlatformScreen::setPowerState()` route
+  (`qt6-base-private-dev` → `Qt6::GuiPrivate`). The fallback ladder in Risk 1 is
+  not needed.
+- **Portrait works** via a single rotated wrapper `Item` in QML.
+  `QT_QPA_EGLFS_ROTATION` remains irrelevant — it does not apply to Qt Quick,
+  confirmed against Qt 6.11 docs, and no Qt version changes that.
+- Rotation is **90 or 270** depending on which way the panel is physically
+  turned; 270 was right on the 4K test monitor. It lives in config.
+- `QT_QPA_EGLFS_ALWAYS_SET_MODE=1` is needed to bring the panel back after a
+  DPMS off (`run.sh` sets it).
+- The Pi 4 exposes **two** `/dev/dri` nodes (v3d vs vc4) with no guaranteed
+  numbering; opening the render-only one gives a silent black screen.
+  `run.sh` picks the display node by looking for connectors under
+  `/sys/class/drm/<card>-*`.
+
+**No scaling in the app.** On the target 1920×1080 panel a 1080×1920 canvas
+rotated a quarter turn maps exactly 1:1, so there is nothing to scale and text
+stays crisp. The spike's `fit` option exists only because the test monitor is 4K.
 
 Relevant finding from research: **DDC/CI brightness control is likely a dead end**
 on cheap portable monitors. There's an open ddcutil issue for Arzopa units where

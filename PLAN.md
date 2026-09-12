@@ -29,8 +29,8 @@ The destination modes still do the heavy lifting: they decide *which* direction 
 | Walk time | Static per-stop `walkSeconds` in config + per-departure reachability state machine | Zero API cost, no failure modes, accurate enough. |
 | Config | `/etc/smartmirror/config.json`, hot-reloaded via `QFileSystemWatcher` | Display-only device; no on-screen input to build. |
 | GPIO | **libgpiod v2**, chip located **by label** (`pinctrl-bcm2711` on Pi 4), edge-event fd wrapped in `QSocketNotifier` | Interrupt-driven, no polling; label lookup keeps it portable if the Pi is ever swapped. |
-| Graphics platform | **OPEN — decide in Spike S1/S2.** EGLFS vs. a wlroots compositor (labwc/cage) + Qt Wayland | Not a detail: this one choice determines both how portrait works *and* how display blanking works. See §3a. |
-| Portrait | Under EGLFS: **rotate the scene in QML**. Under Wayland: **compositor output transform** | All QML is authored in 1080×1920 coordinates either way, so this decision does not block M0. |
+| Graphics platform | **EGLFS** — decided 2026-09-12 by Spikes S1 + S2 | Both blanking and portrait rotation work under EGLFS on the Pi, so the only reasons to add a wlroots compositor are gone. Fewest moving parts. See §3a. |
+| Portrait | **Rotate the scene in QML** — confirmed working | One wrapper Item in `Main.qml`. Direction is 90 or 270 depending on how the panel is physically mounted; keep it in config. |
 | OS / Qt | **Pi OS Trixie (Qt 6.8.2 from apt)** | Bookworm ships Qt **6.4.2** — old for QML tooling, and you want the Pi's Qt version close to your desktop's since the DPMS path uses version-pinned private headers. |
 | Climate | Raw I2C on `/dev/i2c-1` (`SHT3x` single-shot, CRC-8 checked) | Sven's stated preference for the learning value. Kernel `sht3x` hwmon driver (`dtoverlay=i2c-sensor,sht3x`) kept as a `HwmonClimateSensor` fallback. |
 | Display power | `QPlatformScreen::setPowerState()` (Qt **private** API) | `vcgencmd display_power` is dead under KMS, and no external tool can touch DRM while Qt is master. This is the only working path — see Risk 1 for the fallback ladder. |
@@ -202,13 +202,31 @@ Note also that **Qt 6.8.3 is a patch release of the 6.8 LTS**: patch releases ca
 > *monitor-side* questions stay open: properly dark vs. black-but-backlit,
 > 20-cycle re-sync, mains-loss recovery, wake latency.
 >
-> **Rotation: still untested.** The first attempt showed no rotation, but that
-> was a bug in the spike, not a finding: `QML_SINGLETON` on a publicly
+> ### ✅ S2 RESULT (2026-09-12): the QML rotation wrapper WORKS
+>
+> Confirmed on the Pi under EGLFS. (The first attempt showed nothing rotating,
+> but that was a bug in the spike, not a finding: `QML_SINGLETON` on a publicly
 > default-constructible class made the QML engine build its *own* `Diagnostics`
-> instance, so QML read defaults forever and the rotation value never reached
-> the scene. Fixed by registering the one C++-owned instance explicitly with
-> `qmlRegisterSingletonInstance()`. Re-run S2 before drawing any conclusion
-> about whether the wrapper works under EGLFS.
+> instance, so QML read defaults forever. Fixed with
+> `qmlRegisterSingletonInstance()`.)
+>
+> ### ✅ §3a DECIDED: take EGLFS. No compositor.
+>
+> Both halves work under EGLFS — blanking via the private `QPlatformScreen` API,
+> portrait via the QML wrapper. The only reason to add a wlroots compositor was
+> to get those two things, so that argument is gone. **Sticking with EGLFS**
+> keeps the boot path minimal and drops `labwc`/`wlopm`/`qt6-wayland` from the
+> image. Residual cost: the version-pinned private header, a build concern.
+>
+> **Rotation direction is 90 vs 270 depending on which way the panel is
+> physically turned** — 270 was right on the test monitor. Keep it as
+> `display.rotate` in config and confirm once the Xyvolve is mounted (ports at
+> the bottom, per CLAUDE.md).
+>
+> **Do not build scaling into the real app.** `fit` was only needed because the
+> test screen is 4K. On the target 1920×1080 panel a 1080×1920 canvas rotated a
+> quarter turn occupies exactly 1920×1080 — a pixel-perfect 1:1 map, no
+> resampling, so text stays crisp. Scaling is a spike-only dev convenience.
 
 **Earlier leaning (now weakened by the S1 result):** the Wayland route — but for **blanking alone**, not rotation. Rotation turned out to be a solved one-liner under EGLFS (see above) and free under Wayland, so it barely moves the needle. What does is that EGLFS forces blanking onto version-pinned *private* Qt API with a four-deep fallback ladder, while a wlroots compositor makes it `wlopm --off` against a documented protocol. **Let Spike S1 decide this; S2 is now mostly confirmation.**
 
@@ -249,7 +267,9 @@ tests/                             # Qt Test, fixture-driven
 
 ```jsonc
 {
-  "display": { "rotate": 90, "wakeSeconds": 90, "nightMode": { "from": "00:30", "to": "06:00" } },
+  // rotate: 90 or 270 — depends which way the panel is physically turned.
+  // 270 was correct on the test monitor; confirm once the Xyvolve is mounted.
+  "display": { "rotate": 270, "wakeSeconds": 90, "nightMode": { "from": "00:30", "to": "06:00" } },
   "location": { "lat": 52.52, "lon": 13.40, "dwdWarncellId": "..." },
   "sensors": {
     "pir":     { "chipLabel": "pinctrl-bcm2711", "line": 17, "activeHigh": true },
