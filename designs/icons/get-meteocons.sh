@@ -6,10 +6,11 @@
 # Copies only the icons listed below (the Open-Meteo WMO mapping from README.md)
 # into ./meteocons/<style>/ (static SVG) or ./meteocons-<format>/<style>/, plus the MIT licence.
 #
-# Usage:  bash get-meteocons.sh                    static SVGs (default)
-#         FORMAT=lottie bash get-meteocons.sh      animated, Lottie JSON (Qt: LottieAnimation)
-#         FORMAT=svg bash get-meteocons.sh         animated SVG (SMIL)
-#         ICONS="rain snow" bash get-meteocons.sh  a different selection
+# Usage (from designs/icons/; output always lands next to this script):
+#   bash get-meteocons.sh                      # static SVGs (default)
+#   FORMAT=lottie bash get-meteocons.sh        # animated, Lottie JSON (Qt: LottieAnimation)
+#   FORMAT=svg bash get-meteocons.sh           # animated SVG (SMIL)
+#   ICONS="rain snow" bash get-meteocons.sh    # a different icon selection
 set -euo pipefail
 
 VERSION="0.1.0"
