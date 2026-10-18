@@ -80,7 +80,7 @@ Reachability colouring, driven by `departure.when − now − walkSeconds`:
 
 ### Animation language
 
-Performance is not the constraint here (§3) — the display is off ~99 % of the time, so animation is essentially free. **Glance legibility** is the constraint: you look at this for about three seconds, so animation must help you parse a change, never make you wait to read something. Keep a shared `Theme.durationFast` (~150 ms) / `Theme.durationMedium` (~300 ms) and one easing curve (`Easing.OutCubic` for entrances) so the whole UI moves as one system.
+Performance is not the constraint here (§3) — the display is off ~99 % of the time, so animation is essentially free. **Glance legibility** is the constraint: you look at this for about three seconds, so transitions must help you parse a change, never make you wait to read something. Ambient animation is allowed as well (animated weather icons, see below). Keep a shared `Theme.durationFast` (~150 ms) / `Theme.durationMedium` (~300 ms) and one easing curve (`Easing.OutCubic` for entrances) so the whole UI moves as one system.
 
 Where animation earns its place, roughly in order of how often you'll see it:
 
@@ -93,17 +93,25 @@ Where animation earns its place, roughly in order of how often you'll see it:
 | **Reachability state** | `Behavior on color` tweens reachable → hurry → missed. A colour easing into amber reads as a change; an instant swap reads as a redraw. |
 | **Value updates** | Temperature, humidity, weather icon: short cross-fade so a refresh is visibly a refresh. |
 | **Warnings paging** | Cross-fade between pages. |
+| **Weather icons (ambient)** | Animated Meteocons icons loop while awake. Purely decorative, and allowed by choice (2026-10-18). If they get annoying: play once on wake and when the weather condition changes, then rest on a still frame. |
 
 Avoid, on legibility grounds rather than cost:
 
-- **Perpetual decorative motion** — pulsing, breathing, glowing, spinners. On a calm ambient display it reads as noise, and mirror film smears soft gradients into haze.
+- ~~**Perpetual decorative motion**~~ — **lifted 2026-10-18.** Ambient animation is allowed, starting with animated weather icons. Revisit if it turns out to be distracting during the three-second glance (fallback: play-once, see the table above). Soft glows and blur effects stay out, but that's a mirror-film rule (the film smears soft gradients into haze), not a motion rule.
 - **Motion on content you're currently reading.** The departure board must not reflow mid-glance; this is why the warnings region is fixed-height and the card order is stable.
-- **Long durations.** Anything over ~350 ms means you're waiting on your own data during a three-second glance.
+- **Long transitions.** Anything over ~350 ms means you're waiting on your own data during a three-second glance. (Applies to transitions that carry information; ambient loops don't hold up reading.)
 
 Two Qt specifics that matter on a Pi 4:
 
 - Prefer the **`Animator` types** (`OpacityAnimator`, `ScaleAnimator`, `XAnimator`) where they fit — they run on the **render thread**, so a JSON response landing mid-animation can't stutter it. Directly relevant here, since fetches complete at unpredictable moments. They need the threaded render loop, so don't reach for `QSG_RENDER_LOOP=basic` unless tearing forces it, and know that it costs you this.
 - **Animate `opacity`, `scale`, `x`/`y` and `color` — not `width`, `height` or anchors.** The latter re-run layout every frame, which is the one genuinely expensive animation pattern in Qt Quick.
+
+**Animated icons on the Pi's Qt 6.8 (checked 2026-10-18; details in `designs/icons/README.md`).** No route is drop-in, so test on the device first:
+
+- **Lottie via `LottieAnimation`** (`import Qt.labs.lottieqt`) is the most realistic route. The Meteocons Lottie files use only shape layers (supported) and loop in 6 s at 60 fps. But Qt Lottie lists layer **masks as unsupported**, and Meteocons uses them wherever a sun or moon sits behind a cloud: 14 of the 22 WMO icons in the line style, 7 in fill. Gradient fills (fill style) aren't mentioned in Qt's docs either way. Licence is GPLv3/commercial, not LGPL. Debian package probably `qml6-module-qt-labs-lottieqt` (unverified; `apt search lottie`).
+- **Animated SVG via `QSvgRenderer`** plays SMIL, but per Qt only transforms and colours. Meteocons' opacity fades (the most common effect) and stroke-dash animations likely won't play. A plain `Image` never animates an SVG.
+- **`VectorImage` / `svgtoqml`** play SMIL and CSS animations only from **Qt 6.10**, which would mean leaving the apt Qt and the 6.8-pinned private display-power header.
+- Whatever the route, the icons sit behind the same `awake` gate as everything else (§3).
 
 ---
 
