@@ -1,0 +1,67 @@
+# s3-climate-sensor
+
+**Question:** does `TempHumidSensorCtrlLib` read the Grove SHT31 reliably on the
+Pi, and do the numbers make sense?
+
+This covers the SHT31 half of PLAN.md's Milestone S3, one step further than the
+`i2cdetect` smoke test: the real library, the real bus and a real EGLFS screen,
+measuring every 5 s. The PIR half is not part of this spike.
+
+## Running it
+
+On the Pi, after `git pull`:
+
+```bash
+spikes/s3-climate-sensor/run.sh
+```
+
+| Flag | Effect |
+|---|---|
+| `--interval 2` | measure every 2 s instead of 5 |
+| `--rotate 90` | if the text is upside down. Default is 270 on eglfs, which was right for the test monitor in S2 |
+| `--no-build` / `--clean` | skip the build / delete the build dir first |
+
+Ctrl-C quits. Every reading and error is also printed to the SSH session.
+
+Before launching, `run.sh` checks that `/dev/i2c-1` exists and is accessible,
+then probes **only address 0x44**. These checks only warn; the app runs either
+way so you can also see how it reports a failure. `UU` from the probe means a
+kernel driver has claimed the address, typically `dtoverlay=i2c-sensor,sht3x`.
+Raw I²C can't work alongside that driver.
+
+## What to check
+
+1. **Plausible values.** Compare against any room thermometer. The Grove wiki
+   gives ±0.3 °C / ±2 % RH, so a few tenths of a degree off is normal and 2 °C
+   off is not.
+2. **It's live.** Breathe on the sensor. Humidity should jump sharply within one
+   or two readings, then fall back over a minute or so. A value that never moves
+   points to a stuck or cached reading, not a working sensor.
+3. **It's reliable.** Leave it running for an hour. The error count should stay
+   at 0. Occasional CRC failures point to the cable or electrical noise, and the
+   app will need a retry policy.
+4. **Self-heating (the frame question).** Note the temperature with the sensor
+   hanging at the end of its cable, then with it lying near the Pi's heatsinks.
+   The difference shows how far outside the frame the sensor needs to be (see
+   CLAUDE.md → "The climate sensor must be outside the frame").
+
+## Off the Pi
+
+The app checks `/proc/device-tree/model` and **refuses to construct the
+sensor** unless it says Raspberry Pi. The library hardcodes `/dev/i2c-1`, and on
+a desktop that node exists too but is a different bus. On the dev desktop it's
+one of the NVIDIA card's display (DDC) buses, and the user has access to it
+through an ACL. Off the Pi the screen shows an amber "not a Raspberry Pi"
+message, which is enough to check the layout from Qt Creator.
+
+## Files
+
+| File | |
+|---|---|
+| `main.cpp` | options, the Pi guard, the interval `QTimer`, connecting the sensor's signals to the readout |
+| `ClimateReadout.h/.cpp` | adapts the driver's signals into Q_PROPERTYs QML can bind to, and tracks staleness |
+| `Main.qml` | portrait 1080×1920 canvas inside the S2 rotation wrapper |
+| `run.sh` | build, display + sensor preflight, DRM node selection, launch |
+
+The library is built from source through `add_subdirectory`, so edits to it are
+picked up by the next `./run.sh`.
