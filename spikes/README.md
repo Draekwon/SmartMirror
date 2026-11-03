@@ -1,8 +1,10 @@
 # Spikes
 
 Throwaway hardware experiments. Each subfolder is a **standalone CMake project** —
-deliberately not aggregated by a root `CMakeLists.txt`, so the repo root stays a
-plain container for multiple sub-projects rather than one build tree.
+deliberately not added to the root `CMakeLists.txt`, which builds the app and its
+libraries. A spike that needs a library pulls it in itself via `add_subdirectory`
+(see `s3-climate-sensor/CMakeLists.txt`), so it always builds against the current
+library source.
 
 A spike exists to answer one question that can't be answered by reading docs, and
 to be deleted once answered. Its findings get written back into `PLAN.md` /

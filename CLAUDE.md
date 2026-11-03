@@ -15,7 +15,21 @@ application on Raspberry Pi OS Lite (Trixie).
 
 Displays clock, indoor climate, outdoor weather, BVG departures for four stops,
 and a warnings area. Blanks the display when nobody is present, waking on a PIR
-sensor.
+sensor. The same data is served to a Flutter web app (`web_monitor/`).
+
+### Code layout (decided 2026-11-03, details in `PLAN.md` §4)
+
+One static library per data source (providers: `ClimateSensorLib`, `PresenceLib`,
+`WeatherLib`, `TransitLib`, …) and per output (consumers: `QmlUiLib`,
+`WebApiLib`), all under `libraries/`. They meet only through `MirrorTypes` (plain
+structs) and `MirrorState` (latest snapshot + freshness per domain). The
+executable in `app/` reads the config, owns every timer and the sleep/wake state
+machine, and wires the two sides together. When reviewing or suggesting code,
+hold to the dependency rules in `PLAN.md` §4: no provider links a consumer or
+`MirrorState`, no consumer links a provider, libraries never read the config file.
+
+`libraries/ClimateSensorLib` is **done** — don't suggest changes to it unless a
+bug turns up on the hardware.
 
 **Sven is implementing this himself as a learning exercise.** He has solid Qt and
 C++ experience; the new territory is embedded Linux. Explain embedded concepts,
@@ -136,6 +150,14 @@ signal 2 (SDA on I²C), red = VCC, black = GND.
 | Red (VCC) | 1 | 3.3 V |
 | Black (GND) | 6 | GND |
 
+Why 0x44: the SHT3x has an **ADDR pin** that sets the lowest address bit —
+tied to GND → `0x44`, tied to VDD → `0x45`. The board decides, not the chip;
+Seeed's wiki lists only 0x44 for the Grove board and documents no jumper. Other
+breakouts can be at 0x45, which is why `ClimateSensorLib` takes the address as a
+parameter. Addresses here are the **7-bit** form, which `i2cdetect` and the
+`I2C_SLAVE` ioctl use; datasheets and Arduino code sometimes quote the shifted
+8-bit form (`0x88`/`0x89`) — same device.
+
 **Grove PIR (digital):**
 
 | Grove wire | Pi physical pin | Function |
@@ -164,12 +186,16 @@ against Seeed's documentation.
   discouraged — containers are the sanctioned route for dev tooling.
 - Qt from the **official online installer** in `~/Qt`, with its bundled CMake and
   Ninja in `~/Qt/Tools`. gcc/g++ are present on the base image.
-- Installing **Qt 6.8 LTS** from the installer's Archive section to match the
-  Pi's 6.8.2, avoiding version drift between desktop and target.
-- Project lives in `~/Development/`.
-- IDE: Qt Creator (better QML tooling, inline Qt docs) or VS Code. If VS Code,
-  install it *inside* a container so IntelliSense sees the right toolchain.
+- **Qt 6.8.3** (6.8 LTS, from the installer's Archive section) in
+  `~/Qt/6.8.3/gcc_64`, matching the Pi's 6.8.2 to avoid version drift between
+  desktop and target.
+- Project lives in `~/Development/` (`/var/home/Sven/...` on Bazzite — `/home`
+  is a symlink to `/var/home`).
+- IDE: **VS Code as a Flatpak** (`com.visualstudio.code`) with the Qt
+  extensions; Qt Creator is the alternative. Configure from the repo root —
+  `libraries/*/CMakeLists.txt` aren't standalone projects.
 - Debugger is **GDB** (`gdb`), not bundled by Qt on Linux.
+- Flutter for `web_monitor/` — toolchain setup not documented yet.
 
 A Debian Trixie distrobox was considered for version parity but judged
 unnecessary once a matching Qt 6.8 was available on the host. It would only earn
@@ -205,6 +231,10 @@ libgpiod-dev gpiod i2c-tools
 libsystemd-dev
 ```
 
+Not yet checked: whether apt has **Qt HttpServer** / **Qt WebSockets** for the
+web API (`apt search qt6-httpserver`, `apt search qt6-websockets`). This decides
+the web transport — see `PLAN.md` Open items.
+
 Swap: Trixie replaced `dphys-swapfile` with **`rpi-swap`** (zram + writeback
 file, config in `/etc/rpi/swap.conf`, changes need a full reboot). zram is
 compressed RAM and can't rescue a single oversized process, so a conventional
@@ -224,6 +254,16 @@ build-time net only.
   bootloader never read the card. Reseat before suspecting anything else. This
   failure looks alarming but is pre-kernel, so it rules out filesystem damage.
 - I²C must be enabled via `raspi-config` → Interface Options, then reboot.
+- **On the desktop, `/dev/i2c-1` exists too and is an NVIDIA display (DDC)
+  bus** the user can write to. Never send sensor commands to it; the S3 spike
+  refuses to touch I²C unless `/proc/device-tree/model` says Raspberry Pi.
+- **VS Code's QML language server crash-loops** ("write EPIPE", exit 127, then
+  "crashed 5 times… will not be restarted"). Cause: the `qmlls` the Qt QML
+  extension downloads needs `libodbc.so.2`, which neither Bazzite nor the
+  Flatpak sandbox has. Fix: point it at the Qt install's own binary, which has
+  no missing libraries —
+  `"qt-qml.qmlls.customExePath": "/home/Sven/Qt/6.8.3/gcc_64/bin/qmlls"` and
+  `"qt-qml.doNotAskForQmllsDownload": true`.
 
 ---
 
@@ -292,6 +332,10 @@ via DPMS is a separate mechanism and works regardless of DDC/CI support.
   panel is 16:10, the layout budget in `PLAN.md` §2 changes.
 - DWD Warncell ID needs a one-time lookup.
 - BVG stop IDs, line whitelists, walk times and headsigns need filling in.
+- Web side: transport (apt check above), whether a web client keeps polls at
+  full rate while the panel sleeps, and whether the web app ever writes. All in
+  `PLAN.md` Open items. The web API has no auth: LAN / VPN only, never
+  port-forwarded.
 
 ---
 
@@ -305,7 +349,10 @@ via DPMS is a separate mechanism and works regardless of DDC/CI support.
   - [Raspberry Pi GPIO docs](https://www.raspberrypi.com/documentation/computers/raspberry-pi.html#gpio)
   - [pinout.xyz](https://pinout.xyz/)
   - [Grove PIR wiki](https://wiki.seeedstudio.com/Grove-PIR_Motion_Sensor/)
-  - [Grove SHT31 wiki](https://wiki.seeedstudio.com/Grove-Temperature-Humidity-Sensor-SHT3x/)
+  - [Grove SHT31 wiki](https://wiki.seeedstudio.com/Grove-TempAndHumi_Sensor-SHT31/)
+    (the older `Grove-Temperature-Humidity-Sensor-SHT3x/` URL is a 404)
+  - [Sensirion SHT3x-DIS datasheet](https://sensirion.com/media/documents/213E6A3B/63A5A569/Datasheet_SHT3x_DIS.pdf)
+    — commands, CRC, ADDR pin, timing
 - Note that **libgpiod v1 and v2 differ substantially** and most tutorials online
   still show v1. This project uses v2.
 - Getting a wiring answer wrong costs a board. Getting a Qt answer wrong costs a
