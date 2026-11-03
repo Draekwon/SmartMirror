@@ -8,6 +8,7 @@ Window {
 
     required property ClimateReadout readout
     required property int rotationDeg
+    required property string sensorText
 
     // Ignored on eglfs, where the first window always fills the screen. On a
     // desktop it gives a half-size portrait window, so 'auto' rotation is 0.
@@ -119,7 +120,7 @@ Window {
                 font.letterSpacing: 6
             }
             Text {
-                text: "SHT31  ·  /dev/i2c-1  ·  0x44"
+                text: window.sensorText
                 color: window.textColor
                 font.pixelSize: 40
                 font.weight: Font.Medium

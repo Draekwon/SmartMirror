@@ -19,15 +19,24 @@ spikes/s3-climate-sensor/run.sh
 |---|---|
 | `--interval 2` | measure every 2 s instead of 5 |
 | `--rotate 90` | if the text is upside down. Default is 270 on eglfs, which was right for the test monitor in S2 |
+| `--bus /dev/i2c-N` | I²C bus node. Default `/dev/i2c-1`, the controller on GPIO2/3 |
+| `--address 0x45` | for a breakout with the ADDR pin tied high. Default `0x44`, which is what the Grove board uses |
 | `--no-build` / `--clean` | skip the build / delete the build dir first |
 
 Ctrl-C quits. Every reading and error is also printed to the SSH session.
 
-Before launching, `run.sh` checks that `/dev/i2c-1` exists and is accessible,
-then probes **only address 0x44**. These checks only warn; the app runs either
-way so you can also see how it reports a failure. `UU` from the probe means a
-kernel driver has claimed the address, typically `dtoverlay=i2c-sensor,sht3x`.
-Raw I²C can't work alongside that driver.
+Before launching, `run.sh` checks that the bus node exists and is accessible,
+then probes **only the chosen address**. These checks only warn; the app runs
+either way so you can also see how it reports a failure. `UU` from the probe
+means a kernel driver has claimed the address, typically
+`dtoverlay=i2c-sensor,sht3x`. Raw I²C can't work alongside that driver, and the
+app reports it as `EBUSY` from `ConnectToSensor()`.
+
+If `ConnectToSensor()` fails (missing node, permissions, `EBUSY`), the app
+shows the error and **doesn't poll**, so the real cause stays on screen. Note
+that a successful connect doesn't prove the sensor is there: nothing goes over
+the wire until the first measurement, so wiring faults show up as a write
+error on reading #1.
 
 ## What to check
 
@@ -48,8 +57,8 @@ Raw I²C can't work alongside that driver.
 ## Off the Pi
 
 The app checks `/proc/device-tree/model` and **refuses to construct the
-sensor** unless it says Raspberry Pi. The library hardcodes `/dev/i2c-1`, and on
-a desktop that node exists too but is a different bus. On the dev desktop it's
+sensor** unless it says Raspberry Pi, whatever `--bus` says. The default
+`/dev/i2c-1` exists on a desktop too but is a different bus. On the dev desktop it's
 one of the NVIDIA card's display (DDC) buses, and the user has access to it
 through an ACL. Off the Pi the screen shows an amber "not a Raspberry Pi"
 message, which is enough to check the layout from Qt Creator.

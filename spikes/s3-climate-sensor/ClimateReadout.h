@@ -11,8 +11,8 @@
 // CClimateController reports through signals and has no Q_PROPERTYs, which is the
 // right shape for a driver but not for QML: a binding needs a property with a
 // NOTIFY signal to re-evaluate on. This class is the adapter. It also keeps
-// the state the driver deliberately doesn't -- whether we have a reading yet,
-// when it arrived, and whether the *latest* attempt failed -- so the QML can
+// the state the driver deliberately doesn't -- when the reading arrived, how
+// many there were, and whether the *latest* attempt failed -- so the QML can
 // show a stale value as stale instead of silently showing the last good one.
 //
 // QML_UNCREATABLE: there is exactly one, built in main.cpp and handed to

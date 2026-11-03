@@ -5,11 +5,14 @@
 #   ./run.sh                 build, check the sensor, run on eglfs
 #   ./run.sh --interval 2    ...measuring every 2 s instead of 5
 #   ./run.sh --rotate 90     ...if the text is upside down (panel turned the other way)
+#   ./run.sh --address 0x45  ...for a breakout with the ADDR pin tied high
+#   ./run.sh --bus /dev/i2c-3   ...for a sensor on a different bus
 #   ./run.sh --no-build      skip the build, just run
 #   ./run.sh --clean         delete the build dir first
 #
 # Anything this script doesn't recognise is passed straight through to the app,
-# so `./run.sh --help` shows the app's own options. Ctrl-C quits.
+# so `./run.sh --help` shows the app's own options. --bus and --address are read
+# here too, so the preflight probes the same place the app will. Ctrl-C quits.
 
 set -euo pipefail
 
@@ -20,20 +23,36 @@ cd "$(dirname "$(readlink -f "$0")")"
 BUILD_DIR="build-$(uname -m)"
 APP="$BUILD_DIR/s3-climate-sensor"
 
+# Defaults match the app's.
 I2C_DEV=/dev/i2c-1
-I2C_BUS=1
-SHT31_ADDR=0x44
+SHT3X_ADDR=0x44
 
 DO_BUILD=1
 APP_ARGS=()
 
-for arg in "$@"; do
-    case "$arg" in
-        --no-build) DO_BUILD=0 ;;
-        --clean)    rm -rf "$BUILD_DIR"; echo "removed $BUILD_DIR" ;;
-        *)          APP_ARGS+=("$arg") ;;
+while (( $# )); do
+    case "$1" in
+        --no-build)        DO_BUILD=0 ;;
+        --clean)           rm -rf "$BUILD_DIR"; echo "removed $BUILD_DIR" ;;
+        -b|--bus)          I2C_DEV="${2:?--bus needs a path}"; APP_ARGS+=("$1" "$2"); shift ;;
+        --bus=*)           I2C_DEV="${1#*=}"; APP_ARGS+=("$1") ;;
+        -a|--address)      SHT3X_ADDR="${2:?--address needs a value}"; APP_ARGS+=("$1" "$2"); shift ;;
+        --address=*)       SHT3X_ADDR="${1#*=}"; APP_ARGS+=("$1") ;;
+        *)                 APP_ARGS+=("$1") ;;
     esac
+    shift
 done
+
+# i2cdetect wants the bus number, not the node. Only derivable from the usual
+# /dev/i2c-N form; anything else skips the probe below.
+I2C_BUS=""
+[[ "$I2C_DEV" =~ ^/dev/i2c-([0-9]+)$ ]] && I2C_BUS="${BASH_REMATCH[1]}"
+
+# i2cdetect prints a grid: row "40:" holds 0x40-0x4f, and each cell is the
+# address in lowercase hex without the 0x. printf normalises whatever form was
+# given (0x45, 0X45, 69); a value it can't parse is left for the app to reject.
+ADDR_HEX="$(printf '%02x' "$SHT3X_ADDR" 2>/dev/null)" || ADDR_HEX=""
+ADDR_ROW="${ADDR_HEX:0:1}0:"
 
 # ---------------------------------------------------------------------------
 # Preflight (display): fail with something actionable rather than a black
@@ -82,39 +101,41 @@ fi
 # screen before the app starts. These only warn: the app runs either way and
 # shows the failure on the panel, which is itself part of what's being tested.
 # ---------------------------------------------------------------------------
-echo ">> checking the SHT31"
+echo ">> checking the SHT3x on $I2C_DEV @ $SHT3X_ADDR"
 
 # i2cdetect lives in /usr/sbin, which isn't on a normal user's PATH on Debian.
 I2CDETECT="$(command -v i2cdetect || echo /usr/sbin/i2cdetect)"
 
 if [[ ! -e "$I2C_DEV" ]]; then
-    echo "!! $I2C_DEV does not exist -- I2C is not enabled." >&2
+    echo "!! $I2C_DEV does not exist -- I2C is not enabled, or wrong --bus." >&2
     echo "   sudo raspi-config  ->  Interface Options  ->  I2C, then reboot" >&2
 elif [[ ! -r "$I2C_DEV" || ! -w "$I2C_DEV" ]]; then
     echo "!! No read/write access to $I2C_DEV." >&2
     echo "   sudo usermod -aG i2c $USER   (then log out and back in)" >&2
 elif [[ ! -x "$I2CDETECT" ]]; then
     echo "   (i2cdetect not found, skipping the bus probe -- sudo apt install i2c-tools)"
+elif [[ -z "$I2C_BUS" || -z "$ADDR_HEX" ]]; then
+    echo "   (can't derive an i2cdetect bus/address from '$I2C_DEV' / '$SHT3X_ADDR', skipping the probe)"
 else
-    # Probe only 0x44, not the whole bus. For this address i2cdetect uses an
-    # SMBus "quick write": START, address, STOP, no data -- the SHT31 ACKs it
-    # and does nothing.
-    probe="$("$I2CDETECT" -y "$I2C_BUS" "$SHT31_ADDR" "$SHT31_ADDR" 2>&1 || true)"
+    # Probe only the one address, not the whole bus. For 0x44/0x45 i2cdetect
+    # uses an SMBus "quick write": START, address, STOP, no data -- the SHT3x
+    # ACKs it and does nothing.
+    probe="$("$I2CDETECT" -y "$I2C_BUS" "0x$ADDR_HEX" "0x$ADDR_HEX" 2>&1 || true)"
 
     if grep -q 'UU' <<<"$probe"; then
         # UU = a kernel driver has bound this address. The library's
-        # ioctl(I2C_SLAVE) then fails with EBUSY, and since it doesn't check
-        # the return value, the fd never gets an address and later writes go
-        # to 0x00 (the I2C general-call address) instead.
-        echo "!! $SHT31_ADDR is claimed by a kernel driver (i2cdetect shows UU)." >&2
+        # ioctl(I2C_SLAVE) then fails with EBUSY, and the app shows that as
+        # "Failed to set I2C slave address: Device or resource busy".
+        echo "!! 0x$ADDR_HEX is claimed by a kernel driver (i2cdetect shows UU)." >&2
         echo "   Probably dtoverlay=i2c-sensor,sht3x in /boot/firmware/config.txt;" >&2
         echo "   remove it and reboot. Raw I2C and the hwmon driver can't share the device." >&2
-    elif grep -Eq '^40:.*[[:space:]]44([[:space:]]|$)' <<<"$probe"; then
-        echo "   SHT31 answers at $SHT31_ADDR on bus $I2C_BUS"
+    elif grep -Eq "^${ADDR_ROW}.*[[:space:]]${ADDR_HEX}([[:space:]]|\$)" <<<"$probe"; then
+        echo "   SHT3x answers at 0x$ADDR_HEX on bus $I2C_BUS"
     else
-        echo "!! Nothing answers at $SHT31_ADDR on bus $I2C_BUS." >&2
+        echo "!! Nothing answers at 0x$ADDR_HEX on bus $I2C_BUS." >&2
         echo "   Power the Pi down and check the wiring against CLAUDE.md -> GPIO wiring:" >&2
         echo "   SDA pin 3, SCL pin 5, VCC pin 1 (3.3 V, never 5 V), GND pin 6." >&2
+        echo "   Not a Grove board? Its ADDR pin may be tied high: try --address 0x45." >&2
         echo "   Running anyway, so you can see how the app reports it." >&2
     fi
 fi
