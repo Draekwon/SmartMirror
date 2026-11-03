@@ -1,6 +1,6 @@
 # s3-climate-sensor
 
-**Question:** does `TempHumidSensorCtrlLib` read the Grove SHT31 reliably on the
+**Question:** does `ClimateSensorLib` read the Grove SHT31 reliably on the
 Pi, and do the numbers make sense?
 
 This covers the SHT31 half of PLAN.md's Milestone S3, one step further than the

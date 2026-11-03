@@ -1,7 +1,7 @@
 # TODO
 
 1. [ ] Fix the temp sensor library and rename it to `Climate…`
-   (see `libraries/TempHumidSensorCtrlLib/TODO.md`).
+   (see `libraries/ClimateSensorLib/TODO.md`).
 2. [ ] Implement the basic framework of the SmartMirror app: data controller(s),
    data consumer(s), etc. Think the structure through myself first.
 3. [ ] Have Claude implement the UI.

@@ -8,7 +8,7 @@
 // ---------------------------------------------------------------------------
 // What the screen shows, as bindable properties.
 //
-// CTempController reports through signals and has no Q_PROPERTYs, which is the
+// CClimateController reports through signals and has no Q_PROPERTYs, which is the
 // right shape for a driver but not for QML: a binding needs a property with a
 // NOTIFY signal to re-evaluate on. This class is the adapter. It also keeps
 // the state the driver deliberately doesn't -- whether we have a reading yet,
@@ -55,7 +55,7 @@ public:
 
     int intervalSeconds() const { return m_intervalSeconds; }
 
-    // Signatures match CTempController's signals so they connect directly.
+    // Signatures match CClimateController's signals so they connect directly.
     void setReading(double temperature, double humidity);
     void setError(const QString &message);
 

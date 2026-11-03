@@ -11,7 +11,7 @@ to be deleted once answered. Its findings get written back into `PLAN.md` /
 | Spike | Question | Plan ref |
 | --- | --- | --- |
 | `s1-display-power` | Can we actually blank the panel, and does portrait rotation need a QML wrapper? | PLAN.md §3a, Milestone S1 + S2 |
-| `s3-climate-sensor` | Does `TempHumidSensorCtrlLib` read the SHT31 reliably, with plausible values? | PLAN.md Milestone S3 (SHT31 half) |
+| `s3-climate-sensor` | Does `ClimateSensorLib` read the SHT31 reliably, with plausible values? | PLAN.md Milestone S3 (SHT31 half) |
 
 ## Why these come before the app
 

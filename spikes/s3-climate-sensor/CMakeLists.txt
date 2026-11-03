@@ -7,7 +7,7 @@ set(CMAKE_CXX_STANDARD_REQUIRED ON)
 find_package(Qt6 6.8 REQUIRED COMPONENTS Quick)
 
 # Must come before add_subdirectory below: it switches on AUTOMOC, and the
-# library needs that for CTempController's Q_OBJECT.
+# library needs that for CClimateController's Q_OBJECT.
 qt_standard_project_setup(REQUIRES 6.8)
 
 # The library lives outside this source tree, so add_subdirectory needs an
@@ -15,8 +15,8 @@ qt_standard_project_setup(REQUIRES 6.8)
 # CMAKE_CURRENT_SOURCE_DIR. Building it from source here, rather than against
 # an installed copy, means an edit to the library is picked up on the next
 # ./run.sh with nothing else to do.
-add_subdirectory(../../libraries/TempHumidSensorCtrlLib
-                 ${CMAKE_CURRENT_BINARY_DIR}/TempHumidSensorCtrlLib)
+add_subdirectory(../../libraries/ClimateSensorLib
+                 ${CMAKE_CURRENT_BINARY_DIR}/ClimateSensorLib)
 
 qt_add_executable(s3-climate-sensor
     main.cpp
@@ -34,7 +34,7 @@ qt_add_qml_module(s3-climate-sensor
 
 target_link_libraries(s3-climate-sensor PRIVATE
     Qt6::Quick
-    TempHumidSensorCtrlLib
+    ClimateSensorLib
 )
 
 target_compile_options(s3-climate-sensor PRIVATE -Wall -Wextra)

@@ -14,7 +14,7 @@ find_package(Qt6 6.8 REQUIRED COMPONENTS Core)
 # AUTOMOC is what makes Q_OBJECT work without listing moc files by hand.
 qt_standard_project_setup(REQUIRES 6.8)
 
-add_subdirectory(libraries/TempHumidSensorCtrlLib)
+add_subdirectory(libraries/ClimateSensorLib)
 
 # The spikes under spikes/ are standalone projects with their own project()
 # call and are deliberately not added here.

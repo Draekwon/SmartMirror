@@ -30,7 +30,7 @@ static QString stamp()
 // ---------------------------------------------------------------------------
 // Only touch I2C on the Pi.
 //
-// CTempController hardcodes /dev/i2c-1, and on a desktop that node exists too
+// CClimateController hardcodes /dev/i2c-1, and on a desktop that node exists too
 // but is some other bus entirely -- on an NVIDIA machine it is one of the
 // card's display (DDC) buses. Sending SHT31 commands to whatever answers at
 // 0x44 on an unknown bus is a gamble, so off the Pi the sensor is never
@@ -54,7 +54,7 @@ int main(int argc, char *argv[])
     QCommandLineParser parser;
     parser.setApplicationDescription(
         "SmartMirror spike S3 — reads the Grove SHT31 through "
-        "TempHumidSensorCtrlLib and shows temperature and humidity on screen.");
+        "ClimateSensorLib and shows temperature and humidity on screen.");
     parser.addHelpOption();
     parser.addVersionOption();
 
@@ -106,21 +106,21 @@ int main(int argc, char *argv[])
     // -----------------------------------------------------------------------
     ClimateReadout readout(intervalSeconds);
 
-    std::unique_ptr<CTempController> sensor;
+    std::unique_ptr<CClimateController> sensor;
     QTimer poll;
 
     if (onPi) {
-        sensor = std::make_unique<CTempController>();
+        sensor = std::make_unique<CClimateController>();
 
-        QObject::connect(sensor.get(), &CTempController::NewMeasurement,
+        QObject::connect(sensor.get(), &CClimateController::NewMeasurement,
                          &readout, &ClimateReadout::setReading);
-        QObject::connect(sensor.get(), &CTempController::ErrorOccurred,
+        QObject::connect(sensor.get(), &CClimateController::ErrorOccurred,
                          &readout, &ClimateReadout::setError);
 
         // Connected after the readout on purpose: slots run in connection
         // order, so readingCount()/errorCount() already include the event
         // being logged.
-        QObject::connect(sensor.get(), &CTempController::NewMeasurement,
+        QObject::connect(sensor.get(), &CClimateController::NewMeasurement,
                          [&readout](double temperature, double humidity) {
             line(QStringLiteral("[%1] #%2   %3 °C   %4 %RH")
                      .arg(stamp())
@@ -128,7 +128,7 @@ int main(int argc, char *argv[])
                      .arg(temperature, 6, 'f', 2)
                      .arg(humidity, 6, 'f', 2));
         });
-        QObject::connect(sensor.get(), &CTempController::ErrorOccurred,
+        QObject::connect(sensor.get(), &CClimateController::ErrorOccurred,
                          [&readout](const QString &message) {
             line(QStringLiteral("[%1] ERROR %2: %3")
                      .arg(stamp(), QString::number(readout.errorCount()), message));
@@ -136,7 +136,7 @@ int main(int argc, char *argv[])
 
         poll.setInterval(intervalSeconds * 1000);
         QObject::connect(&poll, &QTimer::timeout,
-                         sensor.get(), &CTempController::StartSingleMeasurement);
+                         sensor.get(), &CClimateController::StartSingleMeasurement);
     } else {
         const QString why = QStringLiteral(
             "Not a Raspberry Pi: /dev/i2c-1 is a different bus here, so the "

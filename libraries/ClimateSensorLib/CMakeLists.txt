@@ -7,21 +7,21 @@ set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 
 # Static: the library is linked into a single executable, so a shared object
 # would only add a runtime dependency to deploy on the Pi.
-qt_add_library(TempHumidSensorCtrlLib STATIC
-    src/TempController.h
-    src/TempController.cpp
+qt_add_library(ClimateSensorLib STATIC
+    src/ClimateController.h
+    src/ClimateController.cpp
 )
 
-# PUBLIC so that anything linking this library can #include "TempController.h"
+# PUBLIC so that anything linking this library can #include "ClimateController.h"
 # without adding the path itself.
-target_include_directories(TempHumidSensorCtrlLib PUBLIC
+target_include_directories(ClimateSensorLib PUBLIC
     ${CMAKE_CURRENT_SOURCE_DIR}/src
 )
 
-# PUBLIC because CTempController derives from QObject in its header, so every
+# PUBLIC because CClimateController derives from QObject in its header, so every
 # consumer needs QtCore's headers and library too.
-target_link_libraries(TempHumidSensorCtrlLib PUBLIC
+target_link_libraries(ClimateSensorLib PUBLIC
     Qt6::Core
 )
 
-target_compile_options(TempHumidSensorCtrlLib PRIVATE -Wall -Wextra)
+target_compile_options(ClimateSensorLib PRIVATE -Wall -Wextra)
