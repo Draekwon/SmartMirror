@@ -166,6 +166,10 @@ find_display_card() {
 # be sanity-checked elsewhere (QT_QPA_PLATFORM=wayland ./run.sh).
 export QT_QPA_PLATFORM="${QT_QPA_PLATFORM:-eglfs}"
 
+# eglfs draws a mouse cursor as soon as udev reports any device with a mouse
+# interface (a keyboard receiver can count). A mirror never wants one.
+export QT_QPA_EGLFS_HIDECURSOR=1
+
 if [[ "$QT_QPA_PLATFORM" == eglfs* ]]; then
     if CARD="$(find_display_card)"; then
         echo ">> display DRM node: $CARD"
