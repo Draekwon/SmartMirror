@@ -179,8 +179,14 @@ if [[ "$QT_QPA_PLATFORM" == eglfs* ]]; then
     else
         echo ">> could not identify a DRM display node; letting Qt choose" >&2
     fi
+
+    # When the app ends (Ctrl-C or a crash), the text console takes the panel
+    # back and lights it up. Switch it off again once the app is gone. That's
+    # why the app isn't exec'd below: exec replaces this shell, so nothing after
+    # it would ever run. Bash runs the EXIT trap after Ctrl-C too.
+    trap 'echo 4 | sudo tee /sys/class/graphics/fb0/blank >/dev/null' EXIT
 fi
 
 echo ">> running: $APP ${APP_ARGS[*]-}"
 echo
-exec "$APP" "${APP_ARGS[@]+"${APP_ARGS[@]}"}"
+"$APP" "${APP_ARGS[@]+"${APP_ARGS[@]}"}"

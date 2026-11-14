@@ -23,7 +23,9 @@ spikes/s3-climate-sensor/run.sh
 | `--address 0x45` | for a breakout with the ADDR pin tied high. Default `0x44`, which is what the Grove board uses |
 | `--no-build` / `--clean` | skip the build / delete the build dir first |
 
-Ctrl-C quits. Every reading and error is also printed to the SSH session.
+Ctrl-C quits, and `run.sh` then switches the panel off (it asks for `sudo`
+if your user needs a password for it). Every reading and error is also printed
+to the SSH session.
 
 Before launching, `run.sh` checks that the bus node exists and is accessible,
 then probes **only the chosen address**. These checks only warn; the app runs
