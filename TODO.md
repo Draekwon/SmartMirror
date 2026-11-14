@@ -11,10 +11,9 @@
      pages, on `PreviewData.qml` (2026-11-14). Checked on the desktop only.
    - [ ] After item 2: C++ adapters against `MirrorState`, wired in through
      `CUiController`, then delete `PreviewData.qml` and the preview keys/flags.
-4. [ ] Test it (only the climate display works so far). On the Pi the app
-   needs what `spikes/s3-climate-sensor/run.sh` sets up (DRM node,
-   `QT_QPA_EGLFS_ALWAYS_SET_MODE`, hidden cursor): a run script or the systemd
-   unit's environment.
+4. [ ] Test it (only the climate display works so far). `Application/run.sh`
+   builds and runs it on the Pi (eglfs, DRM node, hidden cursor, sensor probe)
+   and on the desktop; not yet run on the Pi itself.
 5. [ ] Implement the Flutter web app. First check the web transport on the Pi
    (`apt search qt6-httpserver` / `qt6-websockets`), then `WebApiLib`.
 6. [ ] Integrate it into the SmartMirror app: which display to use (LCD,

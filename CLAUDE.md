@@ -210,9 +210,12 @@ against Seeed's documentation.
   This matters for anything using Qt Quick, see Gotchas. From a terminal:
   `flatpak run --command=bash com.visualstudio.code`, then the usual
   `cmake -S . -B build -G Ninja -DCMAKE_PREFIX_PATH=/home/Sven/Qt/6.8.3/gcc_64`.
-- Running the UI on the desktop: `build/Application/smartmirror`
-  (`--window 1080x1920`, `--scenario home`; Space sleeps/wakes, S switches
-  scenario, Q quits). It runs fine on the host; only building needs the SDK.
+- **`Application/run.sh` builds and runs the app**, here and on the Pi. Off the
+  Pi it builds through the VS Code Flatpak by itself (into `build-x86_64/`,
+  separate from VS Code's `build/`) and opens a window; extra options go to
+  the app (`--window 1080x1920`, `--scenario home`; Space sleeps/wakes, S
+  switches scenario, Q quits). The binary runs fine on the host; only building
+  needs the SDK.
 - Debugger is **GDB** (`gdb`), not bundled by Qt on Linux.
 - Flutter for `web_monitor/` — toolchain setup not documented yet.
 

@@ -506,7 +506,7 @@ Two notes on sequencing the motion work: build the `awake` gate *before* the fir
 ## 7. Verification
 
 **Desktop (where 90% of the work happens):**
-- Today (2026-11-14, before `MirrorState`): `./smartmirror` shows the UI on `PreviewData`, half size. `--window 1080x1920` for 1:1, `--scenario home` for the degraded screen, `--screenshot out.png` saves a frame after 2 s and quits. Keys: Space sleeps / wakes, S switches scenario, Q quits.
+- Today (2026-11-14, before `MirrorState`): `Application/run.sh` builds and shows the UI on `PreviewData`, half size; on the Pi the same script does the eglfs setup from the spikes (DRM node, hidden cursor, `ALWAYS_SET_MODE`) and probes the SHT3x. `--window 1080x1920` for 1:1, `--scenario home` for the degraded screen, `--screenshot out.png` saves a frame after 2 s and quits. Keys: Space sleeps / wakes, S switches scenario, Q quits.
 - `./smartmirror --mock --window 1080x1920 --fixtures ./fixtures` — fully offline, deterministic.
 - `--mode work|friend|home` forces each destination mode without waiting for Tuesday morning.
 - `--fail-transit`, `--fail-weather`, and pulling the network cable → stale badges appear, cached last-good renders, nothing crashes.
