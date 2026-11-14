@@ -24,12 +24,30 @@ qt_add_executable(s3-climate-sensor
     ClimateReadout.cpp
 )
 
+# Theme.qml is a QML singleton; this property is how qt_add_qml_module learns
+# that, and it must be set before the module is defined.
+set_source_files_properties(Theme.qml PROPERTIES QT_QML_SINGLETON_TYPE TRUE)
+
 # ClimateReadout's QML_ELEMENT is picked up from the executable's own sources,
-# so the C++ type and Main.qml end up in the same SpikeClimate module.
+# so the C++ type and the QML files end up in the same SpikeClimate module.
+# The fonts are compiled in as resources: the Pi has no Barlow installed.
 qt_add_qml_module(s3-climate-sensor
     URI SpikeClimate
     VERSION 1.0
-    QML_FILES Main.qml
+    QML_FILES
+        Main.qml
+        Theme.qml
+        MirrorText.qml
+        StatusPill.qml
+        ThermometerIcon.qml
+        DropletIcon.qml
+        WarningIcon.qml
+        HumidityGauge.qml
+        Sparkline.qml
+    RESOURCES
+        fonts/barlow-latin-500-normal.woff2
+        fonts/barlow-latin-600-normal.woff2
+        fonts/OFL-Barlow.txt
 )
 
 target_link_libraries(s3-climate-sensor PRIVATE

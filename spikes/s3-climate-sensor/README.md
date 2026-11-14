@@ -69,8 +69,20 @@ message, which is enough to check the layout from Qt Creator.
 |---|---|
 | `main.cpp` | options, the Pi guard, the interval `QTimer`, connecting the sensor's signals to the readout |
 | `ClimateReadout.h/.cpp` | adapts the driver's signals into Q_PROPERTYs QML can bind to, and tracks staleness |
-| `Main.qml` | portrait 1080×1920 canvas inside the S2 rotation wrapper |
+| `Main.qml` | portrait 1080×1920 canvas inside the S2 rotation wrapper: header with clock and status, both values, the humidity gauge, 10-minute charts, errors |
+| `Theme.qml` | singleton with the colours from `designs/ui-sketch` and `designs/icons`, and the Barlow font loaders |
+| `MirrorText.qml` | `Text` with the theme's font and colour |
+| `ThermometerIcon.qml`, `DropletIcon.qml`, `WarningIcon.qml` | icons drawn with `Canvas`; the first two fill up to the current value |
+| `HumidityGauge.qml`, `Sparkline.qml`, `StatusPill.qml` | the comfort bar, one chart series, the live/stale dot that pulses on every reading |
+| `fonts/` | Barlow 500/600 as woff2, copied from `designs/ui-sketch/fonts`, with its OFL licence |
 | `run.sh` | build, display + sensor preflight, DRM node selection, launch |
+
+The icons are drawn with `Canvas` instead of loaded as SVG because their fill
+follows the live value, which a static SVG can't do.
+
+The fonts are woff2, which needs FreeType built with brotli. Trixie's
+`libfreetype6` depends on `libbrotli1`, so they should load on the Pi. If they
+don't, the text falls back to DejaVu Sans, whose digits are wider.
 
 The library is built from source through `add_subdirectory`, so edits to it are
 picked up by the next `./run.sh`.

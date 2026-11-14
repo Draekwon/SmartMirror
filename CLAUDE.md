@@ -220,6 +220,8 @@ build-essential cmake ninja-build git ccache
 # Qt (qt6-base-private-dev is for the EGLFS display-power route)
 qt6-base-dev qt6-declarative-dev qt6-base-private-dev
 qml6-module-qtquick-controls qml6-module-qtquick-layouts
+# SVG in Image {} (weather icons); without it .svg sources fail to load
+qt6-svg-plugins
 
 # fonts — Lite has none, and EGLFS renders text as nothing without them
 fonts-dejavu-core
