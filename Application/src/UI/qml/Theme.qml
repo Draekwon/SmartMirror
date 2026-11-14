@@ -82,14 +82,15 @@ QtObject {
     readonly property int warningPageMs: 8000
 
     // --- fonts ---------------------------------------------------------------
-    // Barlow, compiled in as woff2. All three weights register under the family
-    // "Barlow"; font.weight picks the file. Reading woff2 needs FreeType with
+    // Barlow, compiled in as woff2 from src/UI/fonts/, one level up from this
+    // file. All three weights register under the family "Barlow";
+    // font.weight picks the file. Reading woff2 needs FreeType with
     // brotli -- Trixie's libfreetype6 has it. If a loader fails, the family
     // stays empty and Text falls back to the default font (DejaVu Sans on the Pi).
-    readonly property FontLoader barlowMedium: FontLoader { source: "fonts/barlow-latin-500-normal.woff2" }
-    readonly property FontLoader barlowSemiBold: FontLoader { source: "fonts/barlow-latin-600-normal.woff2" }
-    readonly property FontLoader barlowBold: FontLoader { source: "fonts/barlow-latin-700-normal.woff2" }
-    readonly property FontLoader barlowSemiCondensed: FontLoader { source: "fonts/barlow-semi-condensed-latin-500-normal.woff2" }
+    readonly property FontLoader barlowMedium: FontLoader { source: "../fonts/barlow-latin-500-normal.woff2" }
+    readonly property FontLoader barlowSemiBold: FontLoader { source: "../fonts/barlow-latin-600-normal.woff2" }
+    readonly property FontLoader barlowBold: FontLoader { source: "../fonts/barlow-latin-700-normal.woff2" }
+    readonly property FontLoader barlowSemiCondensed: FontLoader { source: "../fonts/barlow-semi-condensed-latin-500-normal.woff2" }
 
     readonly property string family: barlowMedium.status === FontLoader.Ready ? barlowMedium.name : ""
     // Destinations: the semi-condensed cut fits longer names in the same width.

@@ -10,7 +10,9 @@ The same data is also served to a **Flutter web app** (`web_monitor/`), so the m
 
 **State (2026-11-03):** Spikes S1 + S2 passed (EGLFS decided, §3a). `ClimateSensorLib` is done and exercised by `spikes/s3-climate-sensor/`, pending a run on wired hardware. Everything else is still to build.
 
-**State (2026-11-14):** The QML UI exists in `Application/src/UI/` (written by Claude, `TODO.md` item 3), with every §2 zone, the wake reveal / sleep fade behind the `awake` gate, countdown ticks and the departure roll-off. It runs on `PreviewData.qml`, a temporary stand-in, because `MirrorTypes` / `MirrorState` (item 2) don't exist yet. Checked on the desktop only, not on the Pi or behind the film.
+**State (2026-11-14):** The QML UI exists in `Application/src/UI/` (written by Claude, `TODO.md` item 3), with every §2 zone, the wake reveal / sleep fade behind the `awake` gate, countdown ticks and the departure roll-off. Checked on the desktop only, not on the Pi or behind the film.
+
+**State (2026-11-14, later):** `MirrorTypes` and `MirrorState` exist in `Application/src/Types/` (written by Claude at Sven's request, the first part of item 2; part of the app, not libraries), and the UI reads them through C++ adapters; `PreviewData.qml` is gone. **No dummy data** (Sven, 2026-11-14): an area with no data shows nothing, and every area can show an error instead of its data or next to it. Only the climate sensor feeds `MirrorState` so far, so on the desktop the screen shows the clock and a climate error, and nothing else.
 
 ### The content budget
 
@@ -29,7 +31,7 @@ The destination modes still do the heavy lifting: they decide *which* direction 
 | Decision | Choice | Why |
 |---|---|---|
 | Process model | **Single Qt process**, sensors behind interfaces on the event loop | The app must hold DRM master to control display power, so it must own the display anyway. A separate daemon doubles the IPC surface and buys nothing here. The web API runs in the same process as a second consumer. |
-| Code structure | **One static library per data source and for the web API; the QML UI lives inside the app** (decided 2026-11-03, UI moved into the app 2026-11-14, §4) | The linker enforces the provider boundaries: a provider can't reach into the UI because it doesn't link the app. Providers and consumers only share plain data types and a central state object, so adding the web consumer or a calendar provider touches neither side. The UI's own boundary is a convention, not a link line (§4). |
+| Code structure | **One static library per data source; everything else is the app.** `CMainController` controls everything; `MirrorTypes` / `MirrorState` (`src/Types/`) and the QML UI (`src/UI/`) are part of the executable (decided 2026-11-03; UI moved into the app and the types made part of it 2026-11-14, §4) | The linker enforces the provider boundaries: a provider library can't reach the app at all, so it delivers plain results and `CMainController` converts them. Consumers read one central state object, so adding a calendar provider touches no consumer. Inside the app the boundaries are conventions, not link lines (§4). |
 | Consumers | **QML UI** on the panel + **web API** for the Flutter app, each optional via config | A web-only setup never starts the QML engine. Transport for the web API (Qt HttpServer, Qt WebSockets) depends on what Trixie's apt ships — see Open items. |
 | Transit API | `https://v6.bvg.transport.rest` | Free, keyless, live delays, 100 req/min. Covers Berlin bus + U-Bahn + S-Bahn in one API. |
 | Weather API | `https://api.open-meteo.com/v1/forecast` | Free, keyless, DWD ICON model for Germany, WMO weather codes, `current`/`hourly`/`daily` in one call. |
@@ -256,15 +258,24 @@ Either way, **all QML is authored in 1080×1920 portrait coordinates**, and the 
 
 **Decided 2026-11-03:** one static library per data source (*providers*); the outputs (*consumers*) are the QML UI and the web API. The executable owns config, timers and sleep/wake, and wires providers to consumers. The libraries are static because everything links into one executable — a shared object would only add a runtime dependency to deploy.
 
-**Changed 2026-11-14:** the QML UI is not a library. It lives in `Application/src/UI/`, and the executable itself is the QML module's backing target. `WebApiLib` stays a library. What this trades away, and the convention that replaces the link-time check, is under "The UI inside the app" below.
+**Changed 2026-11-14:** the QML UI is not a library. It lives in `Application/src/UI/`, and the executable itself is the QML module's backing target. What this trades away, and the convention that replaces the link-time check, is under "The UI inside the app" below.
+
+**Changed 2026-11-14, later (Sven):** `MirrorTypes` and `MirrorState` are not libraries either. They are helper data structures of the main application, in `Application/src/Types/`. And **`CMainController` controls everything**: it owns the `CMirrorState`, the providers and their timers, and creates, starts and connects the UI (`CUiController`). `main.cpp` only creates the application and `CMainController`. `CMainController` is Sven's; others describe what it needs rather than editing it.
+
+Two consequences, worth knowing before the next provider or the web API:
+
+- **Provider libraries can't see `MirrorTypes`**: a library can't include the app's headers. Each provider delivers its own plain results (values or its own small structs) and `CMainController` converts them into `MirrorTypes` before writing `MirrorState`. That is how `ClimateSensorLib` already works: it emits two doubles.
+- **`WebApiLib` can't be a library that reads `MirrorState`** any more, for the same reason. Where the web consumer lives is open (Open items).
 
 ```text
-           ┌──────────────── MirrorTypes ────────────────┐   plain structs, no logic
-           │                                             │
-  providers ──signals──▶  app  ──writes──▶  MirrorState  ──signals──▶  consumers
-  Climate, Presence,     config, timers,    latest snapshot +           QML UI (panel, in the app)
-  PiHealth, Weather,     sleep/wake,        freshness per domain,       WebApiLib (Flutter app)
-  Transit, Warnings…     display power      awake flag
+                          ┌────────────── MirrorTypes ───────────────┐   plain structs, no logic
+                          │                                          │
+  providers ──signals──▶  CMainController ──writes──▶  MirrorState  ──signals──▶  consumers
+  (libraries, own         owns everything:            latest snapshot +       QML UI (panel)
+  plain results)          config, timers,             freshness per domain,   web API (placement open)
+  Climate, Presence,      sleep/wake, display         awake flag
+  PiHealth, Weather…      power, the consumers
+                          └──────────────── all inside the executable ─────────────────┘
 ```
 
 ```text
@@ -272,12 +283,8 @@ CMakeLists.txt                     # root: qt_standard_project_setup(), add_subd
 config/config.example.json
 deploy/smartmirror.service         # Restart=always, WatchdogSec
 fixtures/                          # recorded API JSON — the offline dev loop
-libraries/
+libraries/           # only providers and their transport; none of them sees the app
   # shared
-  MirrorTypes/      ClimateReading, PiHealthSample, WeatherSnapshot, Departure,
-                    Warning, Freshness{lastSuccess, lastError} ...      → QtCore
-  MirrorState/      latest snapshot + Freshness per domain, change signals,
-                    `awake` flag                                        → MirrorTypes
   NetLib/           HttpClient (QNAM + timeout, jittered backoff, ETag), JsonCache → QtNetwork
   # providers
   ClimateSensorLib/ CClimateController — SHT3x over raw I2C. DONE      → QtCore
@@ -294,37 +301,50 @@ libraries/
                     links Qt6::GuiPrivate, so the version-pinned private header
                     is contained in one place
   # consumer
-  WebApiLib/        HTTP/WebSocket server, JSON converters,
-                    full snapshot on connect, then changes              → MirrorState
+  (WebApiLib/)      HTTP/WebSocket server, JSON converters, full snapshot on
+                    connect, then changes. Needs MirrorState, so as a library
+                    it no longer fits -- placement open, see Open items
 Application/        the executable — also the backing target of the QML module
   src/
-    main.cpp        CLI flags: --mock --window WxH --mode --fixtures --fail-* --no-ui --no-web
-                    (today a stand-in with --rotate --window --scenario --screenshot)
-    MainController, Config, Clock, PresenceController (Awake/Asleep state machine),
-    MockFeeder (--mock: writes fixture snapshots straight into MirrorState)
+    main.cpp        QGuiApplication + CMainController, nothing else (today still
+                    a bridge holding MirrorState and the UI, see main.cpp).
+                    CLI flags: --window WxH --rotate --screenshot (later --mode
+                    --fail-* --no-ui --no-web)
+    MainController  Sven's. Controls everything: owns CMirrorState, the
+                    providers and their timers, config, presence / sleep, and
+                    creates, starts and connects CUiController
+    Types/          MirrorTypes.h: plain structs (SClimateReading, SPiHealth,
+                      SWeather, STransitStop + SDeparture, SWarning, SFreshness,
+                      SPresentationSettings). MirrorState.h/.cpp: CMirrorState,
+                      latest snapshot + SFreshness per domain, Set…() /
+                      Set…Error(), one change signal per domain, awake flag,
+                      destination mode, settings. DONE
     UI/             the QML consumer — reads MirrorState and MirrorTypes, nothing else
-                    UiController: owns the QML engine, the app's one entry point
-                    Main.qml: window, rotation wrapper, awake gate, 1 Hz tick, wake/sleep
+      models/       C++: CUiController (owns the QML engine and the 1 Hz tick),
+                      MirrorAdapter (all scalar properties, Next Best),
+                      StopModel → DepartureModel (incremental rows: the roll-off),
+                      ForecastModel, WarningsModel, Reachability (pure),
+                      ViewHelpers (freshness → ok / stale / failing + error text)
+      qml/          Main.qml: window, rotation wrapper, wake/sleep
                     zones: StatusBar, ClockBlock, ClimateStrip, ForecastStrip, NextBestBar,
                       DepartureBoard → StopCard → DepartureRow, WarningList
                     blocks: Zone (wake reveal), Theme, MirrorText, RollingText, LineIcon,
                       WeatherIcon, LineBadge, ProductPictogram, StaleBadge
-                    Format.js, WeatherCodes.js (WMO → text + icon), fonts/ (Barlow)
-                    PreviewData.qml: TEMPORARY stand-in for MirrorState + adapters
-                    adapters to come: DepartureModel, WarningsModel (QAbstractListModel),
-                    ReachabilityCalculator, freshness → state
+                    Format.js, WeatherCodes.js (WMO → text + icon)
+      fonts/        Barlow (woff2), compiled in
 tests/              Qt Test, fixture-driven, one test target per library
-                    + one for the UI adapters, compiled from Application/src/UI/
-web_monitor/        Flutter web app — talks to WebApiLib, never to the providers
+                    + one for the app's MirrorState and UI adapters, compiled
+                    from Application/src/Types/ and src/UI/models/
+web_monitor/        Flutter web app — talks to the web API, never to the providers
 ```
 
 ### Dependency rules
 
-These are what the split is for. For the libraries, each is enforced by what a target links, not by discipline. The UI is compiled into the app, so for it the same rules hold by convention — see "The UI inside the app" below.
+These are what the split is for. For the provider libraries they are enforced by what a target links: a library simply can't reach the app. Inside the app (`Types/`, `UI/`) the same rules hold by convention — see "The UI inside the app" below.
 
-- **Providers depend on `MirrorTypes` and their transport** (NetLib, libgpiod, raw I2C) — never on `MirrorState`, a consumer or the app. `ClimateSensorLib` predates `MirrorTypes` and emits plain doubles; the app wraps them into a `ClimateReading`, and the library stays as it is.
+- **Providers depend on Qt and their transport only** (NetLib, libgpiod, raw I2C) — never on the app, so never on `MirrorTypes`, `MirrorState` or a consumer. They deliver their own plain results; `CMainController` converts them into `MirrorTypes`. `ClimateSensorLib` is the model: it emits two doubles, `CMainController` writes an `SClimateReading`.
 - **Consumers depend on `MirrorState` and `MirrorTypes` only** — never on a provider. Swapping `GpiodPresenceSource` for an mmWave source, or adding `CalendarLib`, touches neither consumer.
-- **The app is the only target that sees both sides.** It reads the config, constructs providers with plain parameters, and writes their results into `MirrorState`.
+- **`CMainController` is the only class that sees both sides, and it controls everything.** It reads the config, constructs providers with plain parameters, owns `MirrorState` and writes their results into it, and creates and connects the consumers.
 - **Libraries never read the config file.** They take parameters (`ConnectToSensor(path, address)` is the model), so they're testable with fixtures and reusable from spikes.
 - **The library speaks the protocol; the app owns the cadence.** Providers offer "fetch / measure now" plus result and error signals; every poll timer lives in the app. Sleep back-off and wake refresh (data-flow rules below) are then implemented once, not per provider.
 - **Presentation lives in the consumer.** `QAbstractListModel`s, WMO-code → icon mapping and countdown formatting are QML concerns, so they're in the UI (`Application/src/UI/`); the Flutter app does its own presentation. Providers deliver data, not display state.
@@ -337,23 +357,33 @@ These are what the split is for. For the libraries, each is enforced by what a t
 What that gives up, and what replaces it:
 
 - **The link-time fence is gone.** Everything compiled into the app target can `#include` every provider header. The rule is now a convention: **nothing under `Application/src/UI/` includes a provider header, or any app class other than `MirrorState` / `MirrorTypes`.** `grep -rn '#include' Application/src/UI` is the check.
-- **One entry class keeps the seam.** `CUiController` in `UI/` owns the `QQmlApplicationEngine` and (later) the adapters, and takes `MirrorState` plus plain parameters (rotation, window size). `MainController` constructs it only when `consumers.ui` is true and touches no QML otherwise. If the UI ever has to become a library after all, it is then a folder move plus a `CMakeLists.txt`.
-- **Tests compile the adapter sources directly.** A test executable can't link another executable, so the UI adapter test lists `DepartureModel.cpp`, `ReachabilityCalculator.cpp` … in its own sources and links only `MirrorState`. That doubles as the dependency check: an adapter that reaches for a provider header stops that test target from building.
+- **One entry class keeps the seam.** `CUiController` (`UI/models/`) owns the `QQmlApplicationEngine`, the adapters and the 1 Hz tick, and takes a `const CMirrorState&` plus plain parameters (rotation, window size). `CMainController` owns it, constructs it only when `consumers.ui` is true, calls `Start()`, connects its signals, and touches no QML otherwise. If the UI ever has to become a library after all, it is then a folder move plus a `CMakeLists.txt`.
+- **Tests compile the sources directly.** A test executable can't link another executable, so the test for the UI adapters lists `MirrorState.cpp`, `DepartureModel.cpp`, `Reachability.cpp` … in its own sources, with no provider library on its link line. That doubles as the dependency check: an adapter that reaches for a provider header stops that test target from building.
 
-**How the UI gets its data until `MirrorState` exists (2026-11-14).** `Main.qml` binds every zone to `PreviewData.qml`, which plays both `MirrorState` and the adapters: two scenarios from `designs/ui-sketch` (`work`, and the degraded `home`), times relative to start-up so countdowns run, `minutes` / `hurry` recomputed every tick, missed departures removed so the board rolls. Its property and role names are the **contract the C++ adapters have to meet**; each zone's header comment lists the roles it reads. Wiring the real data is then: build the adapters against `MirrorState`, hand them to `Main.qml` as required properties from `CUiController::Start()`, delete `PreviewData.qml`. The zones don't change.
+**How the UI gets its data (2026-11-14).** `CMainController` writes `MirrorState` (`SetClimate()`, `SetDeparturesError()` …); `CMirrorAdapter` reads it and exposes one property per thing on screen; `CUiController::Start()` hands the adapter to `Main.qml` as the required property `mirror`, and the zones bind to it. The adapter also does the per-second work on `CUiController`'s 1 Hz tick, which runs only while awake: staleness, countdowns, roll-off, Next Best, the forecast's 2-hour columns. Each zone's header comment lists the properties or roles it reads.
+
+**No dummy data, and errors everywhere (Sven, 2026-11-14).** Missing values reach QML as NaN / -1 / empty / invalid date, and the zones hide them; a domain that never reported is invisible, health dot included. Per area:
+
+| | no error | last attempt failed |
+|---|---|---|
+| **no data** | nothing | the error, in red, where the data would be |
+| **data** | the data; amber once stale | the data in amber, plus the error in red (after the caption, in the header line, or in the stop card's header) |
+
+Warning sources are the exception: a failed source becomes an entry of its own in the warnings list ("DWD · UPDATE FAILED"), so a dead feed never looks like "no warnings". An error disappears with the next success.
 
 Choices made in the UI that the plan didn't specify, open to change:
 
 - **Next Best rule:** of the visible rows, the departure you can catch *without hurrying* (slack ≥ the hurry threshold) that has you leave soonest. "Leave in N min" is that slack. If nothing qualifies, the bar says "Nothing to catch right now".
-- **Health / freshness states** are 0 ok · 1 stale · 2 failing, coloured text · amber · red everywhere. A stale value stays on screen in amber; the Next Best bar adds an amber "6 MIN OLD" badge.
+- **Health / freshness states** are 0 ok · 1 stale · 2 failing (the most recent attempt failed), coloured text · amber · red everywhere. Stale means older than the domain's threshold in `SPresentationSettings` (about three missed polls). The Next Best bar adds an amber "6 MIN OLD" badge once transit is stale.
+- **Cancelled departures** stay on the board with "cancelled" in red instead of the countdown, and never count for Next Best.
 - **Weather icons** are simple line icons drawn with Qt Quick Shapes from the sketch's SVG paths. They are placeholders until the icon set is chosen behind the film (`designs/icons/README.md`).
-- **SoC escalation into the warnings region** is expected to arrive as a warning in the data. The UI doesn't create warnings itself.
+- **SoC escalation into the warnings region** is expected to arrive as a warning in the data (`SetWarnings(EWarningSource::eMirror, …)` from the app). The UI doesn't create warnings itself.
 
 ### Adapters vs. converters
 
 Consumers contain two kinds of glue, worth keeping apart:
 
-- A **converter** is stateless: `Departure → QJsonObject`. A free function is enough; this is most of `WebApiLib`.
+- A **converter** is stateless: `Departure → QJsonObject`. A free function is enough; this is most of the web API.
 - An **adapter** is an object with state and a lifetime that makes one interface look like another. `DepartureModel` must remember the previous list to emit `beginInsertRows` / `beginRemoveRows` rather than resetting, because that is what drives the `ListView` roll-off animation (§2). `ClimateReadout` in the S3 spike is a small example: it holds what the provider deliberately doesn't (count, time of last reading, failing) and exposes it as properties QML can bind to.
 
 ### Why a central `MirrorState`
@@ -472,7 +502,7 @@ S1 and S2 are answered (2026-09-12), which is what settled the graphics-platform
 
 Two notes on sequencing the motion work: build the `awake` gate *before* the first animation, so the discipline is structural from the start rather than retrofitted; and do the wake reveal on the device early, since it's the animation you'll see every visit and the one most sensitive to the Pi 4's slower startup.
 
-**M7 — Web consumer.** First the apt check from Open items, which decides the transport. Then `WebApiLib` (full snapshot on connect, then changes; JSON converters), the Flutter app in `web_monitor/` against it, `consumers` config wired so the UI and the web side can each be switched off, and the systemd unit keeping it reachable at home / over VPN. It depends only on `MirrorState`, so it can be pulled forward to any point after M1 — `TODO.md` does, putting it before the remaining providers. Providers added later then show up in the web app with no web-side changes beyond converters and Flutter presentation.
+**M7 — Web consumer.** First the apt check from Open items, which decides the transport. Then the web API — a `WebApiLib` library or code inside the app, open (Open items) — (full snapshot on connect, then changes; JSON converters), the Flutter app in `web_monitor/` against it, `consumers` config wired so the UI and the web side can each be switched off, and the systemd unit keeping it reachable at home / over VPN. It depends only on `MirrorState`, so it can be pulled forward to any point after M1 — `TODO.md` does, putting it before the remaining providers. Providers added later then show up in the web app with no web-side changes beyond converters and Flutter presentation.
 
 **M8 — Calendar (optional).** `CalendarLib` once a source is chosen. By this point it should be a pure plug-in: a new provider, a new `MirrorTypes` struct, and a zone in each consumer.
 
@@ -497,7 +527,7 @@ Two notes on sequencing the motion work: build the `awake` gate *before* the fir
 13. **Don't let the departure board reflow while you're reading it.** This is a legibility rule, not a performance one — animate departures rolling *within* a stable board, but never let the board itself move. The fixed-height warnings region (§2) is what makes this easy to honour.
 14. **An animation left running while the display is asleep is pure waste.** Gate every animator on one `awake` property (§3) rather than trusting yourself to remember.
 15. **The web API has no authentication planned.** Fine on the home LAN and over VPN; **never port-forward it to the internet** — it would publish when you're home (presence) and your daily routes (transit modes).
-16. **A QML module on the executable, with its files in a subfolder, has path footguns.** (a) The generated type-registration code includes `QML_ELEMENT` headers by bare file name, so `src/UI` must be on the target's include path, or the build fails with a missing header inside a generated `*_qmltyperegistrations.cpp`. It's on the path already; not yet exercised, since the UI has no `QML_ELEMENT` class until the adapters arrive. (b) QML files keep their subfolder in the resource path (`qrc:/qt/qml/MirrorUi/src/UI/Main.qml`), so the root is loaded with `loadFromModule("MirrorUi", "Main")` — confirmed working 2026-11-14. (c) The executable is `smartmirror`, the URI `MirrorUi`: the module's build output directory is named after the URI, and an executable of the same name would collide with it. (d) A `.js` file in the module needs `.pragma library` as its **very first line**, before any comment, or CMake warns and the file is re-evaluated in every QML document that imports it. (e) Custom properties must not reuse an `Item` property name: `baseline` fails with "Cannot override FINAL property"; `state` silently shadows the states machinery. (This entry used to describe the static-library plugin problem; that no longer applies, because an executable-backed module has no plugin.)
+16. **A QML module on the executable, with its files in a subfolder, has path footguns.** (a) The generated type-registration code includes `QML_ELEMENT` headers by bare file name, so the folder holding them (`src/UI/models`) must be on the target's include path, or the build fails with a missing header inside a generated `*_qmltyperegistrations.cpp`. It's on the path, and `CMirrorAdapter` (`QML_NAMED_ELEMENT`) builds; I haven't tried removing it to see the failure. (b) QML files keep their subfolder in the resource path (`qrc:/qt/qml/MirrorUi/src/UI/qml/Main.qml`), so the root is loaded with `loadFromModule("MirrorUi", "Main")` — confirmed working 2026-11-14 — and relative URLs inside QML follow the folders: `Theme.qml` in `qml/` loads the fonts as `../fonts/…`. A wrong one fails silently here: `FontLoader` just falls back to the default font. (c) The executable is `smartmirror`, the URI `MirrorUi`: the module's build output directory is named after the URI, and an executable of the same name would collide with it. (d) A `.js` file in the module needs `.pragma library` as its **very first line**, before any comment, or CMake warns and the file is re-evaluated in every QML document that imports it. (e) Custom properties must not reuse an `Item` property name: `baseline` fails with "Cannot override FINAL property"; `state` silently shadows the states machinery. (This entry used to describe the static-library plugin problem; that no longer applies, because an executable-backed module has no plugin.)
 17. **Emit after the object is consistent, not before.** Slots run synchronously inside `emit`, so a slot that reacts to an error (say, by retrying) runs *before* the next line of the emitting function. Clean up, save `errno` if needed, then emit — `ClimateSensorLib`'s `ConnectToSensor()` is the worked example. Applies to every provider.
 18. **Render-thread animators only move while frames are rendered.** `OpacityAnimator` / `YAnimator` advance with the render loop and write their end value back to the QML property only when they finish. Seen on the desktop 2026-11-14: a window KDE kept in the background got 2 frames in 2 s, the wake reveal froze half-way, and `grabWindow()` showed the zones' start values (invisible). On the panel this means: call `SetAwake(true)` *after* DPMS is back on, and if eglfs stops page-flipping while the panel is off, expect the reveal to start with the first real frame — which is what you want anyway.
 
@@ -506,7 +536,7 @@ Two notes on sequencing the motion work: build the `awake` gate *before* the fir
 ## 7. Verification
 
 **Desktop (where 90% of the work happens):**
-- Today (2026-11-14, before `MirrorState`): `Application/run.sh` builds and shows the UI on `PreviewData`, half size; on the Pi the same script does the eglfs setup from the spikes (DRM node, hidden cursor, `ALWAYS_SET_MODE`) and probes the SHT3x. `--window 1080x1920` for 1:1, `--scenario home` for the degraded screen, `--screenshot out.png` saves a frame after 2 s and quits. Keys: Space sleeps / wakes, S switches scenario, Q quits.
+- Today (2026-11-14): `Application/run.sh` builds and runs the app, half size; on the Pi the same script does the eglfs setup from the spikes (DRM node, hidden cursor, `ALWAYS_SET_MODE`) and probes the SHT3x. Only real data is shown, so on the desktop that's the clock and "No sensor on this machine". `--window 1080x1920` for 1:1, `--screenshot out.png` saves a frame after 2 s and quits. Keys: Space sleeps / wakes (through `MirrorState`), Q quits.
 - `./smartmirror --mock --window 1080x1920 --fixtures ./fixtures` — fully offline, deterministic.
 - `--mode work|friend|home` forces each destination mode without waiting for Tuesday morning.
 - `--fail-transit`, `--fail-weather`, and pulling the network cable → stale badges appear, cached last-good renders, nothing crashes.
@@ -514,7 +544,7 @@ Two notes on sequencing the motion work: build the `awake` gate *before* the fir
 - `--no-ui` runs headless with only the web API; `--no-web` only the panel UI.
 
 **Tests (`ctest`, one test target per library):**
-- **Dependency check:** no provider library links `MirrorState` or `WebApiLib`, and `WebApiLib` links no provider. Visible at a glance with `cmake --graphviz=deps.dot`. The UI isn't a target of its own, so its check is the UI adapter test building with no provider on its link line, plus a grep of the includes under `Application/src/UI/` (§4).
+- **Dependency check:** provider libraries link nothing of the app — they can't, the app is an executable; `cmake --graphviz=deps.dot` shows it at a glance. Inside the app, the UI's check is the adapter test building with no provider on its link line, plus a grep of the includes under `Application/src/UI/` (§4).
 - Reachability boundaries: departure exactly at `now + walkSeconds`, one second either side.
 - Destination rules at 10:29 / 10:31, Friday 23:00, Sunday 09:59, and across the DST flip.
 - HAFAS parsing against fixtures for: cancelled departure, delayed (`delay != null`), **no realtime data** (`when == null`, only `plannedWhen`), and a departure carrying `remarks`.
@@ -534,9 +564,11 @@ Two notes on sequencing the motion work: build the `awake` gate *before* the fir
 
 - ~~**Graphics platform: EGLFS vs. wlroots compositor**~~ — **resolved 2026-09-12: EGLFS** (§3a).
 - **Web API transport.** Check on the Pi: `apt search qt6-httpserver` and `apt search qt6-websockets`. I believe Qt WebSockets is packaged for Trixie; Qt HttpServer is unverified. The answer picks between a Qt HttpServer REST + WebSocket API, a WebSocket-only API, or a third-party HTTP library.
-- **Who serves the built Flutter bundle?** `flutter build web` produces static files, but the app runs in the browser and still needs the data API — two separate jobs. Either `WebApiLib` also serves the bundle from a directory passed in as a parameter (one port, same origin, no CORS), or a separate static server does (a second daemon, plus CORS headers on the API). Claude's recommendation (2026-11-14) is the first; not decided.
+- **Who serves the built Flutter bundle?** `flutter build web` produces static files, but the app runs in the browser and still needs the data API — two separate jobs. Either the web API also serves the bundle from a directory passed in as a parameter (one port, same origin, no CORS), or a separate static server does (a second daemon, plus CORS headers on the API). Claude's recommendation (2026-11-14) is the first; not decided.
 - **Does a connected web client keep the mirror "awake"?** If not, data seen in the web app is up to ~5 min old while nobody is in front of the mirror (sleep back-off). Options: count web clients as presence for *polling* only (panel stays dark), or accept the staleness and let the freshness badge say so.
 - **Does the web app ever write?** Currently assumed read-only. Editing config from the browser would need authentication first (Risk 15).
+- **Where the web consumer lives.** `WebApiLib` was planned as a library reading `MirrorState`; with `MirrorState` inside the app (Sven, 2026-11-14) a library can't. Options: the web API inside the app as well, next to the UI (`Application/src/Web/`, owned and started by `CMainController` like `CUiController`), or a library that knows nothing of `MirrorState` and is fed by `CMainController` through its own types. Sven's call; decide before TODO item 5.
+- **`--mock` / `MockFeeder` versus "no dummy data".** The `--mock` of §4 (fixture snapshots written into `MirrorState`, for layout work on the desktop) isn't built: Sven ruled out dummy data on screen (2026-11-14). Recorded API responses replayed through the real providers would be real data, just old; decide whether that counts. Without either, the weather and transit zones can only be checked once their providers exist.
 - **Next Best rule.** The UI picks the visible departure you can catch without hurrying that has you leave soonest (§4, "The UI inside the app"). Claude's choice, not yet confirmed; a per-mode preferred line would be the alternative.
 - **Calendar source** (CalDAV, Google, ICS URL…) — not chosen; decides `CalendarLib`'s transport.
 - **DWD Warncell ID** for your Landkreis must be looked up once and put in config.

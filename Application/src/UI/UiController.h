@@ -1,23 +1,23 @@
 #pragma once
 
+#include "MirrorAdapter.h"
+
 #include <QObject>
 #include <QQmlApplicationEngine>
 #include <QSize>
 #include <QString>
+#include <QTimer>
 
+class CMirrorState;
 class QQuickWindow;
 
 /*!
     \brief Owns the QML scene on the panel: the UI consumer of PLAN.md §4.
 
-    The one class the app talks to for everything on screen. It creates the
-    window, and later the adapters that turn MirrorState into something QML
-    can bind to (DepartureModel, WarningsModel, ...).
-
-    Until MirrorState exists (TODO item 2) the scene runs on PreviewData.qml,
-    so this class only takes display parameters. When MirrorState lands, the
-    constructor gains a `const CMirrorState&`, and Start() hands the adapters to
-    Main.qml as required properties in place of PreviewData.
+    The one class the app talks to for everything on screen. It reads
+    MirrorState through a CMirrorAdapter, hands that adapter to Main.qml, and
+    drives the UI's 1 Hz tick -- only while MirrorState says awake, so nothing
+    runs behind a dark panel (PLAN.md §3).
 
     Rule for everything under src/UI/: include Qt, MirrorState and MirrorTypes,
     nothing else from the app and no provider header. The linker can't check
@@ -37,28 +37,36 @@ public:
         //! Initial window size on a desktop. Invalid: Main.qml's default
         //! (half size). Ignored on eglfs, which always fills the screen.
         QSize oWindowSize;
-        //! Which PreviewData scenario to start with: "work" or "home".
-        QString sPreviewScenario = QStringLiteral("work");
     };
 
 public:
-    explicit CUiController(QObject* parent = nullptr);
+    //! Only reads oMirrorState, which must outlive this object.
+    explicit CUiController(const CMirrorState& oMirrorState, QObject* parent = nullptr);
 
-    //! Loads Main.qml and shows the window.
+    //! Loads Main.qml, shows the window and starts the tick.
     //! \return False if the QML failed to load; the QML engine has already
     //!         printed why.
     bool Start(const SOptions& oOptions);
-
-    //! The single awake gate of PLAN.md §3. False fades the scene to black and
-    //! stops every timer and animation; true runs the staggered wake reveal.
-    //! The future PresenceController drives this.
-    void SetAwake(bool bAwake);
 
     //! Renders the current frame into an image file (format from the suffix).
     //! For screenshots and layout checks.
     bool SaveScreenshot(const QString& sFilePath) const;
 
+signals:
+    //! Space was pressed in the window. The UI never writes MirrorState, so
+    //! whoever owns it decides what to do (main.cpp toggles awake).
+    void AwakeToggleRequested();
+
+private slots:
+    void OnTick();
+    void OnAwakeChanged(bool bAwake);
+
 private:
+    const CMirrorState& m_oMirrorState;
+    CMirrorAdapter m_oAdapter;
+    QTimer m_oTickTimer;
+    // Declared after the adapter so it is destroyed first: the QML scene goes
+    // away before the object its bindings point at.
     QQmlApplicationEngine m_oEngine;
     //! Owned by m_oEngine. Null until Start() succeeded.
     QQuickWindow* m_pWindow = nullptr;

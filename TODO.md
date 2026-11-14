@@ -5,17 +5,27 @@
    2026-11-03, see `PLAN.md` §4: `MirrorTypes`, `MirrorState`, the
    `Application/` wiring (config, timers, sleep/wake) and `MockFeeder`, with
    `ClimateSensorLib` as the first real provider.
+   - [x] `MirrorTypes`, `MirrorState` in `Application/src/Types/`; climate
+     written into it by `CMainController` (2026-11-14).
+   - [ ] `CMainController` owns `CMirrorState` and `CUiController`, starts and
+     connects the UI; `main.cpp` shrinks to the application +
+     `CMainController`. Fix the climate timer first (it spins at 100 % CPU
+     when `ConnectToSensor()` fails).
+   - [ ] config.json → `SPresentationSettings`, stops, poll intervals;
+     presence / sleep state machine.
+   - [ ] `MockFeeder`: open, see `PLAN.md` Open items ("no dummy data").
 3. [ ] Have Claude implement the UI (in `Application/src/UI/`, against
    `MirrorState` only — it is part of the app, not a library, `PLAN.md` §4).
    - [x] All zones, wake reveal / sleep fade, countdown tick, roll-off, warning
-     pages, on `PreviewData.qml` (2026-11-14). Checked on the desktop only.
-   - [ ] After item 2: C++ adapters against `MirrorState`, wired in through
-     `CUiController`, then delete `PreviewData.qml` and the preview keys/flags.
+     pages (2026-11-14). Checked on the desktop only.
+   - [x] C++ adapters against `MirrorState`; empty and error states in every
+     area; `PreviewData.qml` deleted (2026-11-14).
 4. [ ] Test it (only the climate display works so far). `Application/run.sh`
    builds and runs it on the Pi (eglfs, DRM node, hidden cursor, sensor probe)
    and on the desktop; not yet run on the Pi itself.
 5. [ ] Implement the Flutter web app. First check the web transport on the Pi
-   (`apt search qt6-httpserver` / `qt6-websockets`), then `WebApiLib`.
+   (`apt search qt6-httpserver` / `qt6-websockets`) and decide where the web
+   API lives (`PLAN.md` Open items), then build it.
 6. [ ] Integrate it into the SmartMirror app: which display to use (LCD,
    web browser or both) is configurable (`consumers` in the config, `PLAN.md` §4).
 7. [ ] Set up the systemd service, so the web app is always reachable at home

@@ -5,14 +5,13 @@
 #
 #   Application/run.sh                    build, then run
 #   Application/run.sh --rotate 90        ...if the picture is upside down on the panel
-#   Application/run.sh --scenario home    ...with the degraded preview data
 #   Application/run.sh --window 1080x1920 ...at 1:1 on a desktop (default: half size)
 #   Application/run.sh --no-build         skip the build, just run
 #   Application/run.sh --clean            delete the build dir first
 #
 # Anything this script doesn't recognise is passed straight through to the app,
 # so `Application/run.sh --help` shows the app's own options. Ctrl-C quits
-# (on a desktop also Q; Space sleeps / wakes, S switches the preview scenario).
+# (on a desktop also Q; Space sleeps / wakes).
 #
 # It can be started from anywhere; it builds the whole repo (the root
 # CMakeLists.txt), not just this folder.

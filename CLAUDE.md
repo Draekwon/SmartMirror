@@ -17,30 +17,51 @@ Displays clock, indoor climate, outdoor weather, BVG departures for four stops,
 and a warnings area. Blanks the display when nobody is present, waking on a PIR
 sensor. The same data is served to a Flutter web app (`web_monitor/`).
 
-### Code layout (decided 2026-11-03, UI moved into the app 2026-11-14, details in `PLAN.md` §4)
+### Code layout (decided 2026-11-03, revised 2026-11-14, details in `PLAN.md` §4)
 
-One static library per data source (providers: `ClimateSensorLib`, `PresenceLib`,
-`WeatherLib`, `TransitLib`, …) plus `WebApiLib` for the web consumer, all under
-`libraries/`. The other consumer, the QML UI, is **not** a library: it lives in
-`Application/src/UI/` and the executable is the QML module's backing target.
-That was Sven's call over a `QmlUiLib` — don't re-litigate it. Providers and
-consumers meet only through `MirrorTypes` (plain structs) and `MirrorState`
-(latest snapshot + freshness per domain). The executable in `Application/` reads
-the config, owns every timer and the sleep/wake state machine, and wires the two
-sides together. When reviewing or suggesting code, hold to the dependency rules
-in `PLAN.md` §4: no provider links a consumer or `MirrorState`, `WebApiLib` links
-no provider, libraries never read the config file. For the UI the same rule is a
-convention the linker can't check: nothing under `Application/src/UI/` includes a
-provider header, or any app class other than `MirrorState` / `MirrorTypes`.
+**Libraries are only for data sources** (providers: `ClimateSensorLib`,
+`PresenceLib`, `WeatherLib`, `TransitLib`, …), under `libraries/`. They know
+nothing of the app and deliver their own plain results.
+
+**Everything else is the app** (`Application/`), and **`CMainController`
+controls everything**: it owns the `CMirrorState`, the providers and their
+timers, config, sleep/wake, and it creates, starts and connects the UI.
+`main.cpp` only creates the application and `CMainController`. Inside the app:
+
+- `src/Types/`: `MirrorTypes.h` (plain structs) and `MirrorState.h/.cpp` (latest
+  snapshot + freshness per domain). Helper data structures of the app, not
+  libraries (Sven, 2026-11-14). `CMainController` converts provider results
+  into these and writes `MirrorState`.
+- `src/UI/`: the QML UI (`models/` C++, `qml/`, `fonts/`); the executable is the
+  QML module's backing target. Not a library — Sven's call over a `QmlUiLib`,
+  don't re-litigate it.
+- The web API: where it lives is open (`PLAN.md` Open items); as a library it
+  could no longer read `MirrorState`.
+
+When reviewing or suggesting code, hold to the rules in `PLAN.md` §4: providers
+never depend on the app, libraries never read the config file, consumers only
+read `MirrorState` / `MirrorTypes`. For the UI that last rule is a convention the
+linker can't check: nothing under `Application/src/UI/` includes a provider
+header, or any app class other than `MirrorState` / `MirrorTypes`.
 
 `libraries/ClimateSensorLib` is **done** — don't suggest changes to it unless a
 bug turns up on the hardware.
 
+**`CMainController` is Sven's.** Don't edit it. When something needs wiring
+there (a new provider, the UI, MirrorState), describe what to add and why, and
+let him integrate it.
+
 **The UI in `Application/src/UI/` is Claude's** (`TODO.md` item 3, built
-2026-11-14). It runs on `PreviewData.qml` until `MirrorState` exists; its
-property and role names are the contract for the C++ adapters (`PLAN.md` §4,
-"The UI inside the app"). `Application/src/main.cpp` is a stand-in that only
-exists so the UI can run; the real wiring is Sven's item 2.
+2026-11-14). Claude also wrote `src/Types/` at Sven's request; it is part of the
+app. The UI reads `MirrorState` through C++ adapters (`CMirrorAdapter` and the
+models next to it, `PLAN.md` §4, "How the UI gets its data").
+`Application/src/main.cpp` still holds `CMirrorState` and `CUiController` as a
+temporary bridge, until `CMainController` takes them over.
+
+**No dummy data on screen** (Sven, 2026-11-14). An area with no data shows
+nothing; every area can show an error instead of its data or next to it. No
+placeholder values, no preview or sample data in the UI. Missing values reach
+QML as NaN / -1 / empty / invalid date, and the zones hide them.
 
 **Sven is implementing this himself as a learning exercise.** He has solid Qt and
 C++ experience; the new territory is embedded Linux. Explain embedded concepts,
@@ -213,9 +234,9 @@ against Seeed's documentation.
 - **`Application/run.sh` builds and runs the app**, here and on the Pi. Off the
   Pi it builds through the VS Code Flatpak by itself (into `build-x86_64/`,
   separate from VS Code's `build/`) and opens a window; extra options go to
-  the app (`--window 1080x1920`, `--scenario home`; Space sleeps/wakes, S
-  switches scenario, Q quits). The binary runs fine on the host; only building
-  needs the SDK.
+  the app (`--window 1080x1920`; Space sleeps/wakes, Q quits). Off the Pi
+  there is no sensor, so it shows the clock and a climate error, nothing else.
+  The binary runs fine on the host; only building needs the SDK.
 - Debugger is **GDB** (`gdb`), not bundled by Qt on Linux.
 - Flutter for `web_monitor/` — toolchain setup not documented yet.
 

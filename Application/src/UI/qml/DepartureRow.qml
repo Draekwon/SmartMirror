@@ -6,9 +6,10 @@ import MirrorUi
 //
 // Roles (the delegate's required properties): line, product, direction,
 // platform (may be empty), minutes (whole minutes until it leaves),
-// delayMinutes, hurry (less than the hurry slack left once you've walked).
-// The adapter computes minutes and hurry on its 1 Hz tick from absolute
-// times; this row only shows them.
+// delayMinutes (0 when on time or without realtime data), hurry (less than
+// the hurry slack left once you've walked), cancelled. CDepartureModel
+// computes minutes and hurry on its 1 Hz tick from absolute times; this row
+// only shows them.
 // ---------------------------------------------------------------------------
 Item {
     id: row
@@ -20,6 +21,7 @@ Item {
     required property int minutes
     required property int delayMinutes
     required property bool hurry
+    required property bool cancelled
 
     property bool animate: true
 
@@ -31,7 +33,7 @@ Item {
 
     // reachable -> hurry eases into amber rather than snapping, so the change
     // reads as a change and not a redraw.
-    readonly property color countdownColor: hurry ? Theme.warn : Theme.text
+    readonly property color countdownColor: cancelled ? Theme.critical : hurry ? Theme.warn : Theme.text
 
     height: Theme.departureRowHeight
 
@@ -75,7 +77,7 @@ Item {
             anchors.right: minutesText.left
             anchors.rightMargin: 8
             anchors.baseline: minutesText.baseline
-            visible: row.minutes > 0
+            visible: !row.cancelled && row.minutes > 0
             text: "in"
             color: minutesText.color
             font.pixelSize: 30
@@ -87,9 +89,10 @@ Item {
             anchors.rightMargin: row.delaySlot + 8
             y: row.countdownBaseline - baselineOffset
             horizontalAlignment: Text.AlignRight
-            text: row.minutes > 0 ? row.minutes + "′" : "now"
+            text: row.cancelled ? "cancelled" : row.minutes > 0 ? row.minutes + "′" : "now"
             color: row.countdownColor
-            pixelSize: 54
+            // "cancelled" at 54 px wouldn't fit the countdown column.
+            pixelSize: row.cancelled ? 32 : 54
             weight: Font.DemiBold
             animate: row.animate
 
@@ -102,7 +105,7 @@ Item {
         MirrorText {
             x: parent.width - row.delaySlot
             anchors.baseline: minutesText.baseline
-            visible: row.delayMinutes > 0
+            visible: !row.cancelled && row.delayMinutes > 0
             text: "+" + row.delayMinutes
             color: Theme.warn
             font.pixelSize: 32

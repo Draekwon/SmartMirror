@@ -5,28 +5,26 @@ import MirrorUi
 import "Format.js" as Format
 
 // ---------------------------------------------------------------------------
-// Root of the panel UI: the window, the portrait canvas, the awake gate and
-// the wake / sleep transitions. The zones only lay out and format what they
-// are given; nothing below this file owns a clock or decides when to animate.
+// Root of the panel UI: the window, the portrait canvas, and the wake / sleep
+// transitions. Everything shown comes from `mirror` (CMirrorAdapter, which
+// reads MirrorState); the zones only lay out and format it, and show nothing
+// where there is no data.
 // ---------------------------------------------------------------------------
 Window {
     id: window
 
     // Set by CUiController.
+    required property MirrorAdapter mirror
     required property int rotationDeg
-    property string previewScenario: "work"
 
-    // THE awake gate (PLAN.md §3), written by CUiController::SetAwake(). While
-    // it is false no timer runs and nothing animates: the tick stops, the
-    // warning pager stops, and value changes swap without animation.
-    property bool awake: true
+    // THE awake gate (PLAN.md §3), from MirrorState. While it is false nothing
+    // runs: CUiController stops the 1 Hz tick, the warning pager stops, and
+    // value changes swap without animation.
+    readonly property bool awake: mirror.awake
 
     // True while the zones are shown. It turns false only once the sleep
     // fade has finished, so the zones reset unseen, ready for the next reveal.
     property bool revealed: false
-
-    // The 1 Hz tick. Everything that moves with time reads this.
-    property date now: new Date()
 
     // Half size on a desktop; eglfs always makes the window full screen.
     width: 540
@@ -35,31 +33,9 @@ Window {
     color: Theme.background
     title: "SmartMirror"
 
-    PreviewData {
-        id: preview
-        scenario: window.previewScenario
-        now: window.now
-    }
-
     // ------------------------------------------------------------------------
-    // Tick, sleep, wake
+    // Sleep and wake
     // ------------------------------------------------------------------------
-    Timer {
-        id: tick
-        repeat: false
-        onTriggered: window.tickNow()
-    }
-
-    function tickNow() {
-        now = new Date();
-        if (awake) {
-            // Re-armed every time to land just after the next full second, so
-            // the clock turns over with the minute rather than up to 1 s late.
-            tick.interval = 1000 - now.getMilliseconds() + 20;
-            tick.start();
-        }
-    }
-
     function wake() {
         sleepFade.stop();
         if (revealed) {
@@ -70,12 +46,9 @@ Window {
             canvas.opacity = 1;
             revealed = true;
         }
-        // Refresh at once on wake (PLAN.md §4 data-flow rules).
-        tickNow();
     }
 
     function sleep() {
-        tick.stop();
         wakeFade.stop();
         sleepFade.restart();
     }
@@ -103,15 +76,11 @@ Window {
         duration: Theme.durationMedium
     }
 
-    // Desktop preview only, goes away with PreviewData:
-    // Space sleeps / wakes, S switches scenario, Q quits.
+    // Desktop keyboard. Space asks the app to toggle awake -- the UI never
+    // writes MirrorState itself. Q quits.
     Shortcut {
         sequence: "Space"
-        onActivated: window.awake = !window.awake
-    }
-    Shortcut {
-        sequence: "S"
-        onActivated: window.previewScenario = window.previewScenario === "home" ? "work" : "home"
+        onActivated: window.mirror.requestAwakeToggle()
     }
     Shortcut {
         sequences: ["Q", StandardKey.Quit]
@@ -146,7 +115,8 @@ Window {
 
             // `order` is the zone's place in the wake reveal: the clock and the
             // Next Best bar first -- the answer lands before the detail -- then
-            // the rest top to bottom.
+            // the rest top to bottom. Every zone keeps its height when empty,
+            // so nothing below it ever moves.
 
             Zone {
                 order: 2
@@ -155,12 +125,15 @@ Window {
 
                 StatusBar {
                     anchors.fill: parent
-                    health: preview.health
-                    transitAgeSeconds: preview.transitAgeSeconds
-                    transitState: preview.transitState
-                    socTemperature: preview.socTemperature
-                    socMaxToday: preview.socMaxToday
-                    socState: preview.socState
+                    health: window.mirror.health
+                    transitAgeSeconds: window.mirror.transitAgeSeconds
+                    transitStale: window.mirror.transitStale
+                    transitState: window.mirror.transitState
+                    socTemperature: window.mirror.socTemperature
+                    socMaxToday: window.mirror.socMaxToday
+                    socLevel: window.mirror.socLevel
+                    piHealthState: window.mirror.piHealthState
+                    piHealthError: window.mirror.piHealthError
                 }
             }
 
@@ -171,8 +144,8 @@ Window {
 
                 ClockBlock {
                     anchors.fill: parent
-                    now: window.now
-                    modeLabel: preview.modeLabel
+                    now: window.mirror.now
+                    modeLabel: window.mirror.modeLabel
                     animate: window.awake
                 }
             }
@@ -184,15 +157,17 @@ Window {
 
                 ClimateStrip {
                     anchors.fill: parent
-                    insideTemperature: preview.insideTemperature
-                    insideHumidity: preview.insideHumidity
-                    insideState: preview.insideState
-                    outsideTemperature: preview.outsideTemperature
-                    outsideHumidity: preview.outsideHumidity
-                    weatherCode: preview.weatherCode
-                    isDay: preview.isDay
-                    windy: preview.windy
-                    outsideState: preview.weatherState
+                    insideTemperature: window.mirror.insideTemperature
+                    insideHumidity: window.mirror.insideHumidity
+                    insideState: window.mirror.insideState
+                    insideError: window.mirror.insideError
+                    outsideTemperature: window.mirror.outsideTemperature
+                    outsideHumidity: window.mirror.outsideHumidity
+                    weatherCode: window.mirror.weatherCode
+                    isDay: window.mirror.isDay
+                    windy: window.mirror.windy
+                    outsideState: window.mirror.weatherState
+                    outsideError: window.mirror.weatherError
                     animate: window.awake
                 }
             }
@@ -204,12 +179,13 @@ Window {
 
                 ForecastStrip {
                     anchors.fill: parent
-                    todayMax: preview.todayMax
-                    todayMin: preview.todayMin
-                    sunrise: preview.sunrise
-                    sunset: preview.sunset
-                    forecast: preview.forecast
-                    freshness: preview.weatherState
+                    todayMax: window.mirror.todayMax
+                    todayMin: window.mirror.todayMin
+                    nextSunEvent: window.mirror.nextSunEvent
+                    nextSunEventIsSunset: window.mirror.nextSunEventIsSunset
+                    forecast: window.mirror.forecast
+                    freshness: window.mirror.weatherState
+                    error: window.mirror.weatherError
                 }
             }
 
@@ -220,13 +196,16 @@ Window {
 
                 NextBestBar {
                     anchors.fill: parent
-                    valid: preview.nextBestValid
-                    line: preview.nextBestLine
-                    product: preview.nextBestProduct
-                    direction: preview.nextBestDirection
-                    leaveMinutes: preview.nextBestLeaveMinutes
-                    stale: preview.transitState !== 0
-                    staleText: Format.age(preview.transitAgeSeconds).toUpperCase() + " OLD"
+                    // No departures ever: no bar. The stop cards carry the
+                    // errors.
+                    visible: window.mirror.hasTransit
+                    valid: window.mirror.nextBestValid
+                    line: window.mirror.nextBestLine
+                    product: window.mirror.nextBestProduct
+                    direction: window.mirror.nextBestDirection
+                    leaveMinutes: window.mirror.nextBestLeaveMinutes
+                    stale: window.mirror.transitStale
+                    staleText: Format.age(window.mirror.transitAgeSeconds).toUpperCase() + " OLD"
                     animate: window.awake
                 }
             }
@@ -238,7 +217,7 @@ Window {
 
                 DepartureBoard {
                     anchors.fill: parent
-                    stops: preview.stops
+                    stops: window.mirror.stops
                     animate: window.awake
                 }
             }
@@ -250,7 +229,7 @@ Window {
 
                 WarningList {
                     anchors.fill: parent
-                    warnings: preview.warnings
+                    warnings: window.mirror.warnings
                     awake: window.awake
                 }
             }
