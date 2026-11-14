@@ -11,8 +11,9 @@ static constexpr quint8 SINGLE_MEASURE_CMD[] = { 0x24, 0x00 };
 static constexpr quint8 CRC8_POLYNOMIAL = 0x31; // x^8 + x^5 + x^4 + 1
 
 
-CClimateController::CClimateController()
-    : m_oMeasurementTimer(this)
+CClimateController::CClimateController(QObject* parent)
+    : QObject(parent)
+    , m_oMeasurementTimer(this)
     , m_fTemperature(std::nullopt)
     , m_fHumidity(std::nullopt)
     , m_nI2C_FileDescriptor(-1)

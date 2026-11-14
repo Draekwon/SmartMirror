@@ -17,19 +17,30 @@ Displays clock, indoor climate, outdoor weather, BVG departures for four stops,
 and a warnings area. Blanks the display when nobody is present, waking on a PIR
 sensor. The same data is served to a Flutter web app (`web_monitor/`).
 
-### Code layout (decided 2026-11-03, details in `PLAN.md` §4)
+### Code layout (decided 2026-11-03, UI moved into the app 2026-11-14, details in `PLAN.md` §4)
 
 One static library per data source (providers: `ClimateSensorLib`, `PresenceLib`,
-`WeatherLib`, `TransitLib`, …) and per output (consumers: `QmlUiLib`,
-`WebApiLib`), all under `libraries/`. They meet only through `MirrorTypes` (plain
-structs) and `MirrorState` (latest snapshot + freshness per domain). The
-executable in `app/` reads the config, owns every timer and the sleep/wake state
-machine, and wires the two sides together. When reviewing or suggesting code,
-hold to the dependency rules in `PLAN.md` §4: no provider links a consumer or
-`MirrorState`, no consumer links a provider, libraries never read the config file.
+`WeatherLib`, `TransitLib`, …) plus `WebApiLib` for the web consumer, all under
+`libraries/`. The other consumer, the QML UI, is **not** a library: it lives in
+`Application/src/UI/` and the executable is the QML module's backing target.
+That was Sven's call over a `QmlUiLib` — don't re-litigate it. Providers and
+consumers meet only through `MirrorTypes` (plain structs) and `MirrorState`
+(latest snapshot + freshness per domain). The executable in `Application/` reads
+the config, owns every timer and the sleep/wake state machine, and wires the two
+sides together. When reviewing or suggesting code, hold to the dependency rules
+in `PLAN.md` §4: no provider links a consumer or `MirrorState`, `WebApiLib` links
+no provider, libraries never read the config file. For the UI the same rule is a
+convention the linker can't check: nothing under `Application/src/UI/` includes a
+provider header, or any app class other than `MirrorState` / `MirrorTypes`.
 
 `libraries/ClimateSensorLib` is **done** — don't suggest changes to it unless a
 bug turns up on the hardware.
+
+**The UI in `Application/src/UI/` is Claude's** (`TODO.md` item 3, built
+2026-11-14). It runs on `PreviewData.qml` until `MirrorState` exists; its
+property and role names are the contract for the C++ adapters (`PLAN.md` §4,
+"The UI inside the app"). `Application/src/main.cpp` is a stand-in that only
+exists so the UI can run; the real wiring is Sven's item 2.
 
 **Sven is implementing this himself as a learning exercise.** He has solid Qt and
 C++ experience; the new territory is embedded Linux. Explain embedded concepts,
@@ -194,6 +205,14 @@ against Seeed's documentation.
 - IDE: **VS Code as a Flatpak** (`com.visualstudio.code`) with the Qt
   extensions; Qt Creator is the alternative. Configure from the repo root —
   `libraries/*/CMakeLists.txt` aren't standalone projects.
+- **Builds run inside that Flatpak**, against its freedesktop SDK (25.08):
+  `build/` was configured with the SDK's `/usr/bin/cmake` and `/usr/bin/c++`.
+  This matters for anything using Qt Quick, see Gotchas. From a terminal:
+  `flatpak run --command=bash com.visualstudio.code`, then the usual
+  `cmake -S . -B build -G Ninja -DCMAKE_PREFIX_PATH=/home/Sven/Qt/6.8.3/gcc_64`.
+- Running the UI on the desktop: `build/Application/smartmirror`
+  (`--window 1080x1920`, `--scenario home`; Space sleeps/wakes, S switches
+  scenario, Q quits). It runs fine on the host; only building needs the SDK.
 - Debugger is **GDB** (`gdb`), not bundled by Qt on Linux.
 - Flutter for `web_monitor/` — toolchain setup not documented yet.
 
@@ -220,6 +239,8 @@ build-essential cmake ninja-build git ccache
 # Qt (qt6-base-private-dev is for the EGLFS display-power route)
 qt6-base-dev qt6-declarative-dev qt6-base-private-dev
 qml6-module-qtquick-controls qml6-module-qtquick-layouts
+# the UI's line icons (checked installed 2026-11-14)
+qml6-module-qtquick-shapes
 
 # fonts — Lite has none, and EGLFS renders text as nothing without them
 fonts-dejavu-core
@@ -264,6 +285,16 @@ build-time net only.
   no missing libraries —
   `"qt-qml.qmlls.customExePath": "/home/Sven/Qt/6.8.3/gcc_64/bin/qmlls"` and
   `"qt-qml.doNotAskForQmllsDownload": true`.
+- **Qt Quick doesn't configure on the bare Bazzite host.** `find_package(Qt6
+  COMPONENTS Quick)` fails with "Qt6Gui could not be found because dependency
+  WrapOpenGL could not be found": the base image has `libGL.so.1` but no GL
+  headers or `libGL.so` link symlink. The VS Code Flatpak's SDK has them, so
+  configure and build in there (see Desktop above). A Core-only target such as
+  `ClimateSensorLib` builds anywhere.
+- **`QT_QPA_PLATFORM=offscreen` has no OpenGL here**: Qt Quick falls back to the
+  software renderer (`QSG_INFO=1` prints "Loading backend software"). Fine for
+  layout screenshots; it doesn't exercise the GPU path (Shapes' curve renderer,
+  render-thread animators).
 
 ---
 

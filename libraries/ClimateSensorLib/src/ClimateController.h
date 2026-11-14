@@ -22,7 +22,7 @@ public:
 
 
 public:
-    CClimateController();
+    CClimateController(QObject* parent = nullptr);
     ~CClimateController() override;
 
     // Delete copy constructor and assignment operator to satisfy the rule of three
