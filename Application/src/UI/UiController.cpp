@@ -17,7 +17,6 @@ CUiController::CUiController(const CMirrorState& oMirrorState, QObject* parent)
     connect(&m_oTickTimer, &QTimer::timeout, this, &CUiController::OnTick);
 
     connect(&m_oMirrorState, &CMirrorState::AwakeChanged, this, &CUiController::OnAwakeChanged);
-    connect(&m_oAdapter, &CMirrorAdapter::awakeToggleRequested, this, &CUiController::AwakeToggleRequested);
 }
 
 bool CUiController::Start(const SOptions& oOptions)

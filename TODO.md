@@ -7,10 +7,8 @@
    `ClimateSensorLib` as the first real provider.
    - [x] `MirrorTypes`, `MirrorState` in `Application/src/Types/`; climate
      written into it by `CMainController` (2026-11-14).
-   - [ ] `CMainController` owns `CMirrorState` and `CUiController`, starts and
-     connects the UI; `main.cpp` shrinks to the application +
-     `CMainController`. Fix the climate timer first (it spins at 100 % CPU
-     when `ConnectToSensor()` fails).
+   - [x] `CMainController` owns `CMirrorState` and `CUiController` and starts
+     the UI; climate timer no longer spins on a failed connect (2026-11-14).
    - [ ] config.json → `SPresentationSettings`, stops, poll intervals;
      presence / sleep state machine.
    - [ ] `MockFeeder`: open, see `PLAN.md` Open items ("no dummy data").
@@ -23,13 +21,17 @@
 4. [ ] Test it (only the climate display works so far). `Application/run.sh`
    builds and runs it on the Pi (eglfs, DRM node, hidden cursor, sensor probe)
    and on the desktop; not yet run on the Pi itself.
+   **5 and 6 are a stretch goal (2026-11-14): main functionality first, so
+   item 8 comes before them.**
 5. [ ] Implement the Flutter web app. First check the web transport on the Pi
    (`apt search qt6-httpserver` / `qt6-websockets`) and decide where the web
    API lives (`PLAN.md` Open items), then build it.
 6. [ ] Integrate it into the SmartMirror app: which display to use (LCD,
    web browser or both) is configurable (`consumers` in the config, `PLAN.md` §4).
 7. [ ] Set up the systemd service, so the web app is always reachable at home
-   (or via VPN; never port-forwarded, since the API has no auth).
+   (or via VPN; never port-forwarded, since the API has no auth). The mirror
+   itself needs the service too (start at boot, restart on crash), so that
+   part isn't a stretch goal.
 8. [ ] Implement data providers for the other features: motion sensor, weather,
    public transport, calendar, … one library each under `libraries/`. By then
    they should be easy to plug in.

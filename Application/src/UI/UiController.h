@@ -52,11 +52,6 @@ public:
     //! For screenshots and layout checks.
     bool SaveScreenshot(const QString& sFilePath) const;
 
-signals:
-    //! Space was pressed in the window. The UI never writes MirrorState, so
-    //! whoever owns it decides what to do (main.cpp toggles awake).
-    void AwakeToggleRequested();
-
 private slots:
     void OnTick();
     void OnAwakeChanged(bool bAwake);

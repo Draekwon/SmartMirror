@@ -102,11 +102,6 @@ public:
     //! The 1 Hz tick: recomputes everything that depends on the time.
     void Tick(const QDateTime& oNowUtc);
 
-    //! Space on a desktop keyboard. The UI only reads MirrorState, so it
-    //! asks; whoever owns MirrorState decides (main.cpp, later the presence
-    //! state machine).
-    Q_INVOKABLE void requestAwakeToggle();
-
     // Property getters, named like the properties.
     QDateTime now() const { return m_oNow; }
     bool awake() const;
@@ -158,7 +153,6 @@ signals:
     void climateChanged();
     void weatherChanged();
     void transitChanged();
-    void awakeToggleRequested();
 
 private:
     // What each group of properties shows. Compared before emitting, so a

@@ -22,7 +22,8 @@ qt_add_executable(smartmirror
 # inside the app"): the executable is the module's backing target, so there is
 # no plugin to link or import.
 #
-#   src/UI/models/  C++: CUiController and the adapters QML binds to
+#   src/UI/         CUiController, the UI's entry point
+#   src/UI/models/  C++ adapters QML binds to
 #   src/UI/qml/     QML and JS
 #   src/UI/fonts/   Barlow, compiled in
 #
@@ -106,7 +107,7 @@ target_include_directories(smartmirror PRIVATE
 
 # The app sees both sides (PLAN.md §4): the provider libraries it drives, and
 # MirrorState, which it owns. The UI code compiled in here may only use
-# MirrorState / MirrorTypes -- a convention, see src/UI/models/UiController.h.
+# MirrorState / MirrorTypes -- a convention, see src/UI/UiController.h.
 target_link_libraries(smartmirror PRIVATE
     Qt6::Quick
     ClimateSensorLib

@@ -1,28 +1,11 @@
 #include "GlobalFunctions.h"
 #include "MainController.h"
-#include "MirrorState.h"
 #include "UiController.h"
 
 #include <QCommandLineParser>
 #include <QFile>
 #include <QGuiApplication>
 #include <QTimer>
-
-#include <memory>
-
-// ---------------------------------------------------------------------------
-// TEMPORARY BRIDGE, until CMainController takes over (Sven, TODO item 2).
-//
-// CMainController controls everything: it will own the CMirrorState, create
-// and start the CUiController, make the connections to it, and decide where
-// the climate sensor may run. Until it does, this file holds those pieces so
-// the app runs; it compiles against today's CMainController(CMirrorState&).
-//
-// Once CMainController owns them, all that stays here is the QGuiApplication,
-// (perhaps) parsing the command line, constructing CMainController and
-// app.exec().
-// ---------------------------------------------------------------------------
-
 
 
 int main(int argc, char* argv[])

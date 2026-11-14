@@ -76,12 +76,7 @@ Window {
         duration: Theme.durationMedium
     }
 
-    // Desktop keyboard. Space asks the app to toggle awake -- the UI never
-    // writes MirrorState itself. Q quits.
-    Shortcut {
-        sequence: "Space"
-        onActivated: window.mirror.requestAwakeToggle()
-    }
+    // Desktop keyboard: Q quits. The panel has no keyboard.
     Shortcut {
         sequences: ["Q", StandardKey.Quit]
         onActivated: Qt.quit()

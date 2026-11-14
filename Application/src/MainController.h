@@ -13,7 +13,6 @@ class CMainController : public QObject
     Q_OBJECT
 
 public:
-    //! Writes what the providers deliver into oMirrorState, which must outlive this object.
     explicit CMainController(const CUiController::SOptions& oUiOptions, QObject *parent = nullptr);
 
 private:

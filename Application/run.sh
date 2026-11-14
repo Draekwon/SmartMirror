@@ -11,7 +11,7 @@
 #
 # Anything this script doesn't recognise is passed straight through to the app,
 # so `Application/run.sh --help` shows the app's own options. Ctrl-C quits
-# (on a desktop also Q; Space sleeps / wakes).
+# (on a desktop also Q).
 #
 # It can be started from anywhere; it builds the whole repo (the root
 # CMakeLists.txt), not just this folder.

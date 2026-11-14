@@ -32,11 +32,15 @@ timers, config, sleep/wake, and it creates, starts and connects the UI.
   snapshot + freshness per domain). Helper data structures of the app, not
   libraries (Sven, 2026-11-14). `CMainController` converts provider results
   into these and writes `MirrorState`.
-- `src/UI/`: the QML UI (`models/` C++, `qml/`, `fonts/`); the executable is the
-  QML module's backing target. Not a library — Sven's call over a `QmlUiLib`,
+- `src/UI/`: the QML UI; the executable is the QML module's backing target.
+  `UiController.h/.cpp` sit directly in `src/UI/`, one level above the rest:
+  it's the UI's entry point, the one class `CMainController` uses, not one of
+  the models. `models/` holds the C++ adapters QML binds to, then `qml/` and
+  `fonts/`. Not a library — Sven's call over a `QmlUiLib`,
   don't re-litigate it.
-- The web API: where it lives is open (`PLAN.md` Open items); as a library it
-  could no longer read `MirrorState`.
+- The web API is a **stretch goal**: main functionality first (Sven,
+  2026-11-14). His leaning: the app itself hosts the API and serves the Flutter
+  build. Not decided (`PLAN.md` Open items).
 
 When reviewing or suggesting code, hold to the rules in `PLAN.md` §4: providers
 never depend on the app, libraries never read the config file, consumers only
@@ -55,8 +59,8 @@ let him integrate it.
 2026-11-14). Claude also wrote `src/Types/` at Sven's request; it is part of the
 app. The UI reads `MirrorState` through C++ adapters (`CMirrorAdapter` and the
 models next to it, `PLAN.md` §4, "How the UI gets its data").
-`Application/src/main.cpp` still holds `CMirrorState` and `CUiController` as a
-temporary bridge, until `CMainController` takes them over.
+Since 2026-11-14 `CMainController` owns `CMirrorState` and `CUiController`;
+`main.cpp` parses the command line and constructs `CMainController`.
 
 **No dummy data on screen** (Sven, 2026-11-14). An area with no data shows
 nothing; every area can show an error instead of its data or next to it. No
@@ -234,7 +238,7 @@ against Seeed's documentation.
 - **`Application/run.sh` builds and runs the app**, here and on the Pi. Off the
   Pi it builds through the VS Code Flatpak by itself (into `build-x86_64/`,
   separate from VS Code's `build/`) and opens a window; extra options go to
-  the app (`--window 1080x1920`; Space sleeps/wakes, Q quits). Off the Pi
+  the app (`--window 1080x1920`; Q quits). Off the Pi
   there is no sensor, so it shows the clock and a climate error, nothing else.
   The binary runs fine on the host; only building needs the SDK.
 - Debugger is **GDB** (`gdb`), not bundled by Qt on Linux.

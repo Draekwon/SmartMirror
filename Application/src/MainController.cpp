@@ -36,7 +36,7 @@ void CMainController::SetupClimateSensor()
 {
     // Ensure the timer interval is bigger than the time it takes to perform a measurement, 
     // which is about 15 ms for the SHT3x sensor.
-    Q_ASSERT(CLIMATE_MEASUREMENT_INTERVAL_MS > 25);
+    static_assert(CLIMATE_MEASUREMENT_INTERVAL_MS > 25);
 
     connect(&m_oClimateController, &CClimateController::ErrorOccurred, this, &CMainController::OnClimateErrorOccurred);
 
@@ -52,9 +52,7 @@ void CMainController::SetupClimateSensor()
     }
     else
     {
-        const QString sErrorMessage = QStringLiteral("Failed to connect to climate sensor at %1").arg(I2C_DEVICE_PATH);
-        m_oMirrorState.SetClimateError(sErrorMessage);
-        qCritical() << sErrorMessage;
+        qCritical() << QStringLiteral("Failed to connect to climate sensor at %1").arg(I2C_DEVICE_PATH);
     }
 }
 

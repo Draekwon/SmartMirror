@@ -52,11 +52,6 @@ bool CMirrorAdapter::awake() const
     return m_oMirrorState.IsAwake();
 }
 
-void CMirrorAdapter::requestAwakeToggle()
-{
-    emit awakeToggleRequested();
-}
-
 void CMirrorAdapter::Tick(const QDateTime& oNowUtc)
 {
     m_oNow = oNowUtc;

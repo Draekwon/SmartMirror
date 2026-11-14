@@ -3,6 +3,8 @@
 #include <QFile>
 #include <QGuiApplication>
 
+#include <optional>
+
 
 // Only touch I2C on the Pi.
 //
@@ -13,12 +15,27 @@
 // kernel publishes the board name from the device tree; x86 has none.
 bool RunningOnRaspberryPi()
 {
-    QFile oModel(QStringLiteral("/proc/device-tree/model"));
-    return oModel.open(QIODevice::ReadOnly) && oModel.readAll().startsWith("Raspberry Pi");
+    static std::optional<bool> bIsRaspberryPi = std::nullopt;
+    if (!bIsRaspberryPi.has_value())
+    {
+        QFile oModel(QStringLiteral("/proc/device-tree/model"));
+        bIsRaspberryPi = oModel.open(QIODevice::ReadOnly) && oModel.readAll().startsWith("Raspberry Pi");
+    }
+    return bIsRaspberryPi.value();
 }
 
 
 bool RunningOnEglfs()
 {
-    return qApp->platformName() == QLatin1String("eglfs");
+    if (!qApp)
+    {
+        qCritical("RunningOnEglfs() called before QGuiApplication was created");
+        return false;
+    }
+    static std::optional<bool> bIsEglfs = std::nullopt;
+    if (!bIsEglfs.has_value())
+    {
+        bIsEglfs = qApp->platformName() == QLatin1String("eglfs");
+    }
+    return bIsEglfs.value();
 }
