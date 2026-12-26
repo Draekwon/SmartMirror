@@ -1,5 +1,4 @@
 import QtQuick
-import MirrorUi
 
 // ---------------------------------------------------------------------------
 // One zone of the layout, with its share of the wake reveal (PLAN.md §2):

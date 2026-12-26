@@ -1,5 +1,4 @@
 import QtQuick
-import MirrorUi
 
 // ---------------------------------------------------------------------------
 // One departure, 66 px: line badge · destination · platform · countdown.

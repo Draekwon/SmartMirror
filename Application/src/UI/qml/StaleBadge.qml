@@ -1,5 +1,4 @@
 import QtQuick
-import MirrorUi
 
 // Amber outlined tag, e.g. "6 MIN OLD": staleness is a first-class state
 // (PLAN.md §4, data-flow rules), so it gets a shape, not just a colour.

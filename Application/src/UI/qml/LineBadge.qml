@@ -1,5 +1,4 @@
 import QtQuick
-import MirrorUi
 
 // Line name on its BVG colour: "U7", "S46", "M29".
 Rectangle {

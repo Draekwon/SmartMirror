@@ -1,7 +1,6 @@
 pragma ComponentBehavior: Bound
 
 import QtQuick
-import MirrorUi
 
 // ---------------------------------------------------------------------------
 // Warnings, 200 px, fixed and always reserved: empty when there are none, so

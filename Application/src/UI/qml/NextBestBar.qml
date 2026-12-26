@@ -1,5 +1,4 @@
 import QtQuick
-import MirrorUi
 
 // ---------------------------------------------------------------------------
 // Next Best bar, 80 px: the answer, in the one accent colour on screen.

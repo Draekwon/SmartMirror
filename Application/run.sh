@@ -20,7 +20,7 @@
 #   BUILD_TYPE        CMake build type. Default: RelWithDebInfo on the Pi
 #                     (optimised, still debuggable), Debug on a desktop.
 #   QT_PREFIX         desktop only: the Qt install to build against.
-#                     Default: ~/Qt/6.8.3/gcc_64 (the version matching the Pi).
+#                     Default: ~/Qt/6.8.2/gcc_64 (the version matching the Pi).
 #   QT_QPA_PLATFORM   e.g. QT_QPA_PLATFORM=eglfs to force eglfs, or wayland to
 #                     check the script itself on a desktop.
 
@@ -130,7 +130,7 @@ if (( DO_BUILD )); then
     else
         CONFIGURE_ARGS+=(-DCMAKE_BUILD_TYPE="${BUILD_TYPE:-Debug}")
 
-        QT_PREFIX="${QT_PREFIX:-$HOME/Qt/6.8.3/gcc_64}"
+        QT_PREFIX="${QT_PREFIX:-$HOME/Qt/6.8.2/gcc_64}"
         if [[ ! -d "$QT_PREFIX" ]]; then
             warn "No Qt at $QT_PREFIX. Set QT_PREFIX to your Qt 6.8 install."
             exit 1

@@ -33,9 +33,9 @@ The destination modes still do the heavy lifting: they decide *which* direction 
 | Process model | **Single Qt process**, sensors behind interfaces on the event loop | The app must hold DRM master to control display power, so it must own the display anyway. A separate daemon doubles the IPC surface and buys nothing here. The web API runs in the same process as a second consumer. |
 | Code structure | **One static library per data source; everything else is the app.** `CMainController` controls everything; `MirrorTypes` / `MirrorState` (`src/Types/`) and the QML UI (`src/UI/`) are part of the executable (decided 2026-11-03; UI moved into the app and the types made part of it 2026-11-14, §4) | The linker enforces the provider boundaries: a provider library can't reach the app at all, so it delivers plain results and `CMainController` converts them. Consumers read one central state object, so adding a calendar provider touches no consumer. Inside the app the boundaries are conventions, not link lines (§4). |
 | Consumers | **QML UI** on the panel + **web API** for the Flutter app, each optional via config | A web-only setup never starts the QML engine. Transport for the web API (Qt HttpServer, Qt WebSockets) depends on what Trixie's apt ships — see Open items. |
-| Transit API | `https://v6.bvg.transport.rest` | Free, keyless, live delays, 100 req/min. Covers Berlin bus + U-Bahn + S-Bahn in one API. |
+| Transit API | `https://v6.vbb.transport.rest` (switched from the BVG instance 2026-12-23) | Free, keyless, live delays, 100 req/min. Covers Berlin bus + U-Bahn + S-Bahn in one API. Same format and stop IDs as `v6.bvg.transport.rest`, but it delivers disruption warnings: for the same stop and time, VBB returned the M4 diversion and BVG returned no warnings (one sample). Community service without an uptime guarantee, so the base URL stays in config. Fallback: VBB's official API, access by email request. |
 | Weather API | `https://api.open-meteo.com/v1/forecast` | Free, keyless, DWD ICON model for Germany, WMO weather codes, `current`/`hourly`/`daily` in one call. |
-| Warnings | DWD warnings feed + **BVG `remarks` from the departure fetches** | There is **no standalone disruption endpoint** on transport.rest v6. Remarks ride along on the departures responses you already make — zero extra requests, and pre-filtered to your lines, which is exactly what you want. |
+| Warnings | DWD warnings feed + **transit `remarks` from the departure fetches** (VBB instance; the BVG one had none) | There is **no standalone disruption endpoint** on transport.rest v6. Remarks ride along on the departures responses you already make — zero extra requests, and pre-filtered to your lines, which is exactly what you want. |
 | Walk time | Static per-stop `walkSeconds` in config + per-departure reachability state machine | Zero API cost, no failure modes, accurate enough. |
 | Config | `/etc/smartmirror/config.json`, hot-reloaded via `QFileSystemWatcher` | Display-only device; no on-screen input to build. Only the app reads it; libraries take plain parameters. |
 | GPIO | **libgpiod v2**, chip located **by label** (`pinctrl-bcm2711` on Pi 4), edge-event fd wrapped in `QSocketNotifier` | Interrupt-driven, no polling; label lookup keeps it portable if the Pi is ever swapped. |
@@ -189,7 +189,7 @@ A 1080×1920 item centred in a 1920×1080 window and rotated 90° lands exactly 
 
 **This is not an unfixed bug, and a newer Qt won't change it — checked against Qt 6.11 docs, which still state the limitation verbatim.** Worth understanding *why*, so you don't keep re-testing it: `QT_QPA_EGLFS_ROTATION` rotates the **raster backing store** used for QWidget software rendering. Qt Quick has no raster backing store — it renders through the RHI directly into the window surface. Rotating that would require either render-to-texture plus a rotated blit, or a KMS plane transform; the first *is* what the QML wrapper does, and the second is what VC4 can't do at 90°. So the wrapper is not a workaround for a missing feature — **it is the render-to-texture rotation, written in QML rather than hidden inside Qt**, and it's architecturally correct and stable.
 
-Note also that **Qt 6.8.3 is a patch release of the 6.8 LTS**: patch releases carry bug fixes, not behavioural changes, so a hypothetical fix in a later feature release could not arrive there anyway.
+Note also that **Qt 6.8.2 is a patch release of the 6.8 LTS**: patch releases carry bug fixes, not behavioural changes, so a hypothetical fix in a later feature release could not arrive there anyway.
 
 **Wayland route — the compositor rotates the output, and the app never knows.** Run a wlroots-based compositor (`labwc`, now shipped with Pi OS, or `cage` for single-app kiosk) and set `wlr-randr --output HDMI-A-1 --transform 90`. The Qt app uses the `wayland` platform plugin and simply sees a native 1080×1920 portrait screen. No wrapper, no rotated coordinate space.
 
@@ -414,7 +414,7 @@ Last-good on disk stays where it was: `NetLib`'s `JsonCache` keeps the raw API r
   },
   "piHealth": { "pollSeconds": 15, "warnTempC": 70, "critTempC": 78 },
   "transit": {
-    "baseUrl": "https://v6.bvg.transport.rest", "pollSeconds": 45,
+    "baseUrl": "https://v6.vbb.transport.rest", "pollSeconds": 45,
     "rowsPerStop": 2,                    // split evenly across active directions
     "stops": [{
       "key": "bus_a", "stopId": "900000...", "label": "Hauptstr.",
@@ -468,7 +468,7 @@ Success criterion is not "the API returned without error" — it's **the panel v
 Record **wake latency** too — how long from "power on" to a readable image. If it's multiple seconds, the PIR timeout and wake-reveal animation both need rethinking, which is a §2 design input.
 
 **S2 — Portrait rotation. Your research task — but note it is no longer the deciding factor.**
-Two things have been settled since this spike was written, both by primary sources: Qt's **6.11** docs still document that `QT_QPA_EGLFS_ROTATION` doesn't apply to Qt Quick (so no Qt version, 6.8.3 included, changes this), and the reason is architectural rather than a missing feature — the QML wrapper *is* the render-to-texture rotation. See §3a. **Conclusion: rotation is a solved one-liner under EGLFS and free under Wayland, so let S1 (blanking) drive the platform choice, not this.**
+Two things have been settled since this spike was written, both by primary sources: Qt's **6.11** docs still document that `QT_QPA_EGLFS_ROTATION` doesn't apply to Qt Quick (so no Qt version, 6.8.2 included, changes this), and the reason is architectural rather than a missing feature — the QML wrapper *is* the render-to-texture rotation. See §3a. **Conclusion: rotation is a solved one-liner under EGLFS and free under Wayland, so let S1 (blanking) drive the platform choice, not this.**
 
 What's still genuinely open and worth your time, in descending order of value:
 
@@ -514,7 +514,7 @@ Two notes on sequencing the motion work: build the `awake` gate *before* the fir
 1. ~~**Display power is the single biggest hardware risk.**~~ **RESOLVED 2026-09-12 — EGLFS blanking works on the Pi** (see §3a). Kept below for the mechanism and because the *monitor-side* questions are still open until the Xyvolve arrives.
 
    Original text: **it's mostly a consequence of choosing EGLFS.** Under EGLFS the app is DRM master, so `vcgencmd display_power` returns `-1` and nothing external can touch DRM; the only path left is Qt's **private** `QPlatformScreen::setPowerState(PowerStateOff)`, needing a version-pinned private include dir (`${QT_INCLUDE}/QtGui/<ver>/QtGui`), breakable by an apt Qt upgrade — guard with `#if QT_VERSION`. Expect to need `QT_QPA_EGLFS_ALWAYS_SET_MODE=1` to get the panel back. Under a wlroots compositor this risk largely disappears (`wlopm --off`). **Spike S1 resolves it before any app code depends on it.** Fallback ladder either way: `ddcutil` DDC/CI → CEC standby → MOSFET on the panel's 12 V line → render black (worst: a lit black LCD glows visibly grey through mirror film).
-2. **Portrait — downgraded from risk to detail (§3a).** Confirmed against **Qt 6.11** docs that `QT_QPA_EGLFS_ROTATION` does not apply to Qt Quick, and that this is architectural rather than an unfixed bug, so no Qt version (6.8.3 included) changes it. Under EGLFS rotation is a one-line QML wrapper that *is* the correct render-to-texture rotation; under Wayland the compositor does it. Author all QML portrait-first from M0 and keep the wrapper behind one `--rotate` flag. The still-untested claim is whether VC4's HDMI connector exposes a 90° plane rotation — that's Spike S2, and it's a nice-to-have, not a blocker.
+2. **Portrait — downgraded from risk to detail (§3a).** Confirmed against **Qt 6.11** docs that `QT_QPA_EGLFS_ROTATION` does not apply to Qt Quick, and that this is architectural rather than an unfixed bug, so no Qt version (6.8.2 included) changes it. Under EGLFS rotation is a one-line QML wrapper that *is* the correct render-to-texture rotation; under Wayland the compositor does it. Author all QML portrait-first from M0 and keep the wrapper behind one `--rotate` flag. The still-untested claim is whether VC4's HDMI connector exposes a 90° plane rotation — that's Spike S2, and it's a nice-to-have, not a blocker.
 3. **EGLFS with no fontconfig fonts = invisible text.** Classic Lite-image trap. Bundle the font in the qrc.
 4. **Resolve the gpiochip by label, never by index** (`pinctrl-bcm2711` on the Pi 4; a Pi 5 would be `pinctrl-rp1` and renumbered). Costs one helper function and makes the sensor code hardware-independent.
 5. **Heat is the silent failure.** Heatsinks + open case help, but the frame is still the thermal boundary. Mitigated by design now: the app reads its own SoC temperature and the latching throttle bitmask and surfaces both (§3). Mount the Pi away from the panel's driver board, which is its own heat source.
@@ -522,7 +522,8 @@ Two notes on sequencing the motion work: build the `awake` gate *before* the fir
 7. **PIR is blind to stillness.** BISS0001 only fires on motion, so a 30 s timeout *will* blank the screen while you stand there brushing your teeth. Default `wakeSeconds` to 90 and keep it in config. Set the sensor's own time potentiometer to minimum and do the timeout in software. If it still annoys you, an LD2410 mmWave module is a drop-in `IPresenceSource`.
 8. **The Pi has no RTC.** Countdowns are garbage until NTP syncs. Gate the departure board on a sane-clock check.
 9. **Resolve HAFAS stop IDs once** via `/locations` and paste them into config. Don't look stops up by name at runtime — fragile and wasteful.
-10. **Rate limit 100 req/min.** 4 stops every 45 s ≈ 5/min, fine — but add jitter and never retry-storm on failure.
+10. **Rate limit 100 req/min.** 4 stops every 45 s ≈ 5/min, fine — but add jitter and never retry-storm on failure. Answers can be slow: 1–7 s from the VBB instance, and about 10 s plus one 503 from the BVG one (2026-12-23), so use a timeout of about 15 s.
+    Response details seen the same day: `results` is not a hard limit (asked for 4, got up to 9), so truncate in the provider. There is no line filter, so filter lines in the provider too; `direction` takes a stop ID, not a headsign. Only `remarks` with `type: "warning"` are disruptions, most are `hint`s. Every affected departure repeats the warning, so deduplicate by `id`. Its `text` can contain HTML links, which must be stripped, and `validUntil` gives the end time.
 11. **DST.** Berlin flips 25 Oct 2026. Test the destination rules and countdowns across the transition.
 12. **`precipitation_probability`** is on the general `/v1/forecast` endpoint but documented as ensemble-derived on the DWD-specific one — verify it returns values before designing the forecast strip around it.
 13. **Don't let the departure board reflow while you're reading it.** This is a legibility rule, not a performance one — animate departures rolling *within* a stable board, but never let the board itself move. The fixed-height warnings region (§2) is what makes this easy to honour.
@@ -548,7 +549,7 @@ Two notes on sequencing the motion work: build the `awake` gate *before* the fir
 - **Dependency check:** provider libraries link nothing of the app — they can't, the app is an executable; `cmake --graphviz=deps.dot` shows it at a glance. Inside the app, the UI's check is the adapter test building with no provider on its link line, plus a grep of the includes under `Application/src/UI/` (§4).
 - Reachability boundaries: departure exactly at `now + walkSeconds`, one second either side.
 - Destination rules at 10:29 / 10:31, Friday 23:00, Sunday 09:59, and across the DST flip.
-- HAFAS parsing against fixtures for: cancelled departure, delayed (`delay != null`), **no realtime data** (`when == null`, only `plannedWhen`), and a departure carrying `remarks`.
+- HAFAS parsing against fixtures for: cancelled departure, delayed (`delay != null`), **no realtime data** (`delay == null`, and `when` just repeats `plannedWhen`), and a departure carrying `remarks`.
 - Web API: a client connecting mid-run receives the full current snapshot first, then only changes; a domain going stale shows up in the snapshot's freshness.
 
 **On device:**

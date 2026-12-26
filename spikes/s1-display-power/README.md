@@ -51,10 +51,10 @@ It handles the things that are easy to get wrong:
 
 ## Manual build
 
-### Desktop (Bazzite, Qt 6.8.3 from the online installer)
+### Desktop (Bazzite, Qt 6.8.2 from the online installer)
 
 ```bash
-cmake -B build -S . -DCMAKE_PREFIX_PATH=$HOME/Qt/6.8.3/gcc_64 -G Ninja
+cmake -B build -S . -DCMAKE_PREFIX_PATH=$HOME/Qt/6.8.2/gcc_64 -G Ninja
 cmake --build build
 ```
 

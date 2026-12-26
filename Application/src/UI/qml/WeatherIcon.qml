@@ -2,7 +2,6 @@ pragma ComponentBehavior: Bound
 
 import QtQuick
 import QtQuick.Shapes
-import MirrorUi
 import "WeatherCodes.js" as WeatherCodes
 
 // ---------------------------------------------------------------------------

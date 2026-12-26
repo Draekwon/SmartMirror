@@ -1,7 +1,6 @@
 pragma ComponentBehavior: Bound
 
 import QtQuick
-import MirrorUi
 
 // ---------------------------------------------------------------------------
 // One stop, 180 px: a 44 px header (pictogram, name, walk time) and two

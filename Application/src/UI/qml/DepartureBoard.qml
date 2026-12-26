@@ -1,7 +1,6 @@
 pragma ComponentBehavior: Bound
 
 import QtQuick
-import MirrorUi
 
 // ---------------------------------------------------------------------------
 // Departure board, 780 px: four stop cards in stable config order. Never

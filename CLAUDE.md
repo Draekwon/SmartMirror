@@ -222,8 +222,8 @@ against Seeed's documentation.
   discouraged — containers are the sanctioned route for dev tooling.
 - Qt from the **official online installer** in `~/Qt`, with its bundled CMake and
   Ninja in `~/Qt/Tools`. gcc/g++ are present on the base image.
-- **Qt 6.8.3** (6.8 LTS, from the installer's Archive section) in
-  `~/Qt/6.8.3/gcc_64`, matching the Pi's 6.8.2 to avoid version drift between
+- **Qt 6.8.2** (6.8 LTS, from the installer's Archive section) in
+  `~/Qt/6.8.2/gcc_64`, the same version as the Pi, to avoid drift between
   desktop and target.
 - Project lives in `~/Development/` (`/var/home/Sven/...` on Bazzite — `/home`
   is a symlink to `/var/home`).
@@ -234,7 +234,7 @@ against Seeed's documentation.
   `build/` was configured with the SDK's `/usr/bin/cmake` and `/usr/bin/c++`.
   This matters for anything using Qt Quick, see Gotchas. From a terminal:
   `flatpak run --command=bash com.visualstudio.code`, then the usual
-  `cmake -S . -B build -G Ninja -DCMAKE_PREFIX_PATH=/home/Sven/Qt/6.8.3/gcc_64`.
+  `cmake -S . -B build -G Ninja -DCMAKE_PREFIX_PATH=/home/Sven/Qt/6.8.2/gcc_64`.
 - **`Application/run.sh` builds and runs the app**, here and on the Pi. Off the
   Pi it builds through the VS Code Flatpak by itself (into `build-x86_64/`,
   separate from VS Code's `build/`) and opens a window; extra options go to
@@ -311,7 +311,7 @@ build-time net only.
   extension downloads needs `libodbc.so.2`, which neither Bazzite nor the
   Flatpak sandbox has. Fix: point it at the Qt install's own binary, which has
   no missing libraries —
-  `"qt-qml.qmlls.customExePath": "/home/Sven/Qt/6.8.3/gcc_64/bin/qmlls"` and
+  `"qt-qml.qmlls.customExePath": "/home/Sven/Qt/6.8.2/gcc_64/bin/qmlls"` and
   `"qt-qml.doNotAskForQmllsDownload": true`.
 - **Qt Quick doesn't configure on the bare Bazzite host.** `find_package(Qt6
   COMPONENTS Quick)` fails with "Qt6Gui could not be found because dependency

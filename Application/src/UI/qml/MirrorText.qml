@@ -1,5 +1,4 @@
 import QtQuick
-import MirrorUi
 
 // Text with the mirror's defaults: near-white Barlow at weight 500, tabular
 // figures so numbers don't jitter as they change, and plain text, since

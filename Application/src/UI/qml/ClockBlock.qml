@@ -1,5 +1,4 @@
 import QtQuick
-import MirrorUi
 import "Format.js" as Format
 
 // Clock block, 260 px: the time large, date and active destination mode

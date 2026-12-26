@@ -1,7 +1,6 @@
 pragma ComponentBehavior: Bound
 
 import QtQuick
-import MirrorUi
 import "Format.js" as Format
 import "WeatherCodes.js" as WeatherCodes
 

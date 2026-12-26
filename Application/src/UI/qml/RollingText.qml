@@ -1,7 +1,6 @@
 pragma ComponentBehavior: Bound
 
 import QtQuick
-import MirrorUi
 
 // ---------------------------------------------------------------------------
 // Text whose changes are visible (PLAN.md §2): the old value slides up and

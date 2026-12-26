@@ -1,6 +1,5 @@
 import QtQuick
 import QtQuick.Shapes
-import MirrorUi
 
 // ---------------------------------------------------------------------------
 // A stroked line icon from SVG path data, drawn on a `grid`-unit square and

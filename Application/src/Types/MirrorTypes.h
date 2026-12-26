@@ -93,7 +93,7 @@ struct SWeather
 };
 
 
-// --- transit: TransitLib (v6.bvg.transport.rest) ------------------------------
+// --- transit: TransitLib (v6.vbb.transport.rest) ------------------------------
 
 //! transport.rest's product names, for badge colours and stop pictograms.
 enum class ETransitProduct

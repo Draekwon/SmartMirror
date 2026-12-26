@@ -1,5 +1,4 @@
 import QtQuick
-import MirrorUi
 
 // The stop card's mode pictogram: U in a blue square, S in a green circle,
 // a bus on purple, T for tram. Shapes follow the BVG signs loosely.

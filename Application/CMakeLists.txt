@@ -30,6 +30,10 @@ qt_add_executable(smartmirror
 # The files keep their src/UI/... path inside the resource system, which is
 # why CUiController loads the root with loadFromModule("MirrorUi", "Main")
 # instead of a qrc: URL, and why Theme.qml reaches the fonts as "../fonts/".
+#
+# Don't "import MirrorUi" in the QML files below. They already see the module
+# through the qmldir generated for src/UI/qml/ (policy QTP0004), and with Qt
+# 6.8.2 the explicit import on top fails at load: "MirrorUi" is ambiguous.
 # ---------------------------------------------------------------------------
 
 # Theme.qml is a QML singleton; this property is how qt_add_qml_module learns
