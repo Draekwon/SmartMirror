@@ -14,7 +14,7 @@ The same data is also served to a **Flutter web app** (`web_monitor/`), so the m
 
 **State (2026-11-14, later):** `MirrorTypes` and `MirrorState` exist in `Application/src/Types/` (written by Claude at Sven's request, the first part of item 2; part of the app, not libraries), and the UI reads them through C++ adapters; `PreviewData.qml` is gone. **No dummy data** (Sven, 2026-11-14): an area with no data shows nothing, and every area can show an error instead of its data or next to it. Only the climate sensor feeds `MirrorState` so far, so on the desktop the screen shows the clock and a climate error, and nothing else.
 
-**State (2026-12-27):** Settings are loaded from `settings.json` by `CSettingsHandler` (Sven), so far only `SPresentationSettings` (§4, "Settings"). The app will be built for the Pi on the desktop and deployed as a `.tar.gz` (`CLAUDE.md`, "Building for the Pi"); not set up yet. **Presence is postponed:** the PIR sensor went into another project and a new one will be bought later. Until then nothing calls `SetAwake(false)`, so the display stays on.
+**State (2026-12-27):** Settings are loaded from `settings.json` by `CSettingsHandler` (Sven), so far only `SPresentationSettings` (§4, "Settings"). `pi-build.sh` builds the app for the Pi on the desktop and packs a `.tar.gz` (`CLAUDE.md`, "Building for the Pi"); it runs on the Pi. **Presence is postponed:** the PIR sensor went into another project and a new one will be bought later. Until then nothing calls `SetAwake(false)`, so the display stays on.
 
 ### The content budget
 
@@ -136,7 +136,7 @@ Two Qt specifics that matter on a Pi 4:
 
 **Portrait: see §3a — decided, QML wrapper under EGLFS.**
 
-**Building on 2 GB (plan around it).** A Qt Quick app is ~25 translation units plus moc and `qmlcachegen`; the risk is the **link step OOM-ing** at high parallelism. Use `-j2`, add a 2 GB swapfile, and expect minutes not seconds. **This only applies to native builds.** Since 2026-12-27 the plan is to build for the Pi on the desktop in an arm64 container (`CLAUDE.md`, "Building for the Pi"); building on the Pi with `Application/run.sh` stays possible.
+**Building on 2 GB (plan around it).** A Qt Quick app is ~25 translation units plus moc and `qmlcachegen`; the risk is the **link step OOM-ing** at high parallelism. Use `-j2`, add a 2 GB swapfile, and expect minutes not seconds. **This only applies to native builds.** Since 2026-12-27 `pi-build.sh` builds for the Pi on the desktop in an arm64 container (`CLAUDE.md`, "Building for the Pi"); building on the Pi with `Application/run.sh` stays possible.
 
 **Thermals — and the mirror monitors itself.** A Pi 4 in an open case inside a sealed mirror frame is the right hardware call, but the frame is still the thermal boundary, and the failure mode is silent: you wouldn't notice throttling until the UI started stuttering months later. So the app reads its own temperature and puts it on screen.
 
@@ -283,9 +283,9 @@ Two consequences, worth knowing before the next provider or the web API:
 
 ```text
 CMakeLists.txt                     # root: qt_standard_project_setup(), add_subdirectory per library + app
-pi-build.sh                        # planned: builds for the Pi on the desktop, packs the .tar.gz
+pi-build.sh                        # builds for the Pi on the desktop, packs the .tar.gz
+deploy/smartmirror-run.sh          # start script: checks, eglfs setup, then the app
 deploy/smartmirror.service         # planned: Restart=always, WatchdogSec
-deploy/                            # planned: start script with the eglfs setup from run.sh
 fixtures/                          # recorded API JSON — the offline dev loop
 libraries/           # only providers and their transport; none of them sees the app
   # shared
@@ -544,7 +544,7 @@ Two notes on sequencing the motion work: build the `awake` gate *before* the fir
 3. **EGLFS with no fontconfig fonts = invisible text.** Classic Lite-image trap. Bundle the font in the qrc.
 4. **Resolve the gpiochip by label, never by index** (`pinctrl-bcm2711` on the Pi 4; a Pi 5 would be `pinctrl-rp1` and renumbered). Costs one helper function and makes the sensor code hardware-independent.
 5. **Heat is the silent failure.** Heatsinks + open case help, but the frame is still the thermal boundary. Mitigated by design now: the app reads its own SoC temperature and the latching throttle bitmask and surfaces both (§3). Mount the Pi away from the panel's driver board, which is its own heat source.
-6. **`-j4` can OOM the linker on 2 GB.** Use `-j2` plus a swapfile for on-device builds. Doesn't apply to the planned desktop builds (`CLAUDE.md`, "Building for the Pi").
+6. **`-j4` can OOM the linker on 2 GB.** Use `-j2` plus a swapfile for on-device builds. Doesn't apply to `pi-build.sh` on the desktop (`CLAUDE.md`, "Building for the Pi").
 7. **PIR is blind to stillness.** BISS0001 only fires on motion, so a 30 s timeout *will* blank the screen while you stand there brushing your teeth. Default `wakeSeconds` to 90 and keep it in config. Set the sensor's own time potentiometer to minimum and do the timeout in software. If it still annoys you, an LD2410 mmWave module is a drop-in `IPresenceSource`.
 8. **The Pi has no RTC.** Countdowns are garbage until NTP syncs. Gate the departure board on a sane-clock check.
 9. **Resolve HAFAS stop IDs once** via `/locations` and paste them into config. Don't look stops up by name at runtime — fragile and wasteful.

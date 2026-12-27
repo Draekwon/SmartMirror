@@ -208,8 +208,8 @@ parameter. Addresses here are the **7-bit** form, which `i2cdetect` and the
 | Red (VCC) | 17 | 3.3 V |
 | Black (GND) | 9 | GND |
 
-**Nothing is wired yet.** Sensors are unconnected pending hands-on verification
-against Seeed's documentation.
+**The SHT31 is wired and works** (0x44 on `/dev/i2c-1`, real readings in the app on
+the Pi, 2026-12-27). The PIR isn't: there is none at the moment.
 
 ### Bench habits
 
@@ -255,47 +255,40 @@ the build for the Pi uses one, see the next section.
 **Do not share a build directory between host and container** — CMake bakes
 absolute compiler paths into `CMakeCache.txt`.
 
-### Building for the Pi (decided 2026-12-27, not set up yet)
+### Building for the Pi (set up 2026-12-27)
 
-Sven builds for the Pi **on the desktop** and copies a `.tar.gz` over. Don't design
-this from scratch: his MitoApp already does it, and it works. Model:
-`~/Development/MitoApp/pi-build.sh`, explained in that repo's `README.md`,
-"Raspberry Pi".
+The Pi builds nothing. **`./pi-build.sh`** builds on the desktop and packs
+`build-pi/SmartMirror-pi.tar.gz`; a full build took about 2.5 minutes. Then:
 
-How it works there:
+```bash
+scp build-pi/SmartMirror-pi.tar.gz pi:
+ssh pi tar xzf SmartMirror-pi.tar.gz
+ssh -t pi SmartMirror-pi/smartmirror-run
+```
 
-- The build runs in the distrobox **`pi-build`**: Debian Trixie **arm64**, run
-  through `qemu-user-static`. This is emulation, not cross-compiling: the compiler
-  itself is an ARM program, the same GCC and Qt 6.8.2 packages as on the Pi. No
-  sysroot, no toolchain file. The box exists already (checked 2026-12-27) and can
-  be shared by both projects.
-- `sudo` doesn't work in that box, so packages are installed from outside with
-  `podman exec --user root pi-build apt-get install …`.
-- The script calls itself inside the box, sets a clean `PATH` (the desktop's has
-  x86 tools), and uses one job per 1 GB of free memory.
-- `cmake --install … --strip` fills a staging folder, which is then packed. Qt is
-  not in the archive; it comes from apt on the Pi.
-- It is several times slower than a native build. Mito's README says about 20
-  minutes for a full build on this desktop; incremental builds are much shorter.
-
-What SmartMirror needs differently:
-
-- **An `install()` rule.** `Application/CMakeLists.txt` has none yet. QML, fonts
-  and the provider libraries are compiled into the binary, so the binary is all
-  there is to install.
-- **Its own build directory** and its own packages: `qt6-base-private-dev` (display
-  power, once `DisplayPowerLib` exists) and later `libsystemd-dev`; none of Mito's
-  multimedia, keychain or on-screen keyboard packages.
-- **EGLFS, not labwc.** Mito runs under a Wayland compositor and restarts itself
-  with a shell loop. The mirror needs a start script with the display setup from
-  `Application/run.sh` (DRM node, hidden cursor, `ALWAYS_SET_MODE`), started by
-  systemd. `run.sh` itself can't start a deployed copy: it expects the repo and
-  its build directory.
-- **`settings.json` lives next to the executable.** Mito keeps its data in
-  `~/.local/share`, so it can swap the whole app folder on an update. Here a
-  deploy must **unpack over the existing folder** and the archive must **never
-  contain a `settings.json`**, or the Pi's settings are lost. The folder must be
-  writable by the user the app runs as.
+- It is modelled on `~/Development/MitoApp/pi-build.sh` and shares its distrobox
+  **`pi-build`**: Debian Trixie **arm64**, run through `qemu-user-static`. This is
+  emulation, not cross-compiling: the compiler itself is an ARM program, the same
+  GCC and Qt 6.8.2 packages as on the Pi. No sysroot, no toolchain file.
+- `sudo` doesn't work in that box, so the script installs packages from outside
+  with `podman exec --user root`. A new `-dev` package goes into its
+  `BUILD_PACKAGES` (`qt6-base-private-dev` once `DisplayPowerLib` exists).
+- **The archive** holds `smartmirror` (QML, fonts and the provider libraries are
+  compiled in), `smartmirror-run` and `packages.txt`. Qt comes from apt on the Pi:
+  `sudo apt install $(cat SmartMirror-pi/packages.txt)` on a fresh one.
+- **`settings.json` lives next to the executable**, so always **unpack over the
+  old folder**, never delete it first. The archive never contains a
+  `settings.json`. The folder must be writable by the user the app runs as.
+- **`deploy/smartmirror-run.sh`** is the start script: checks, eglfs setup (DRM
+  node, hidden cursor, `ALWAYS_SET_MODE`), then the app. `Application/run.sh` uses
+  the same script after its build, so there is only one copy of that setup.
+- Before packing, the script starts the app once in the box without a screen and
+  stops if the UI doesn't load. Tested 2026-12-27 in a bare Debian arm64 container
+  with only `packages.txt` installed, and Sven ran it on the Pi the same day:
+  the default rotation (270) was right, the SHT31 delivered readings and live
+  reload of `settings.json` worked.
+- CMake prints "The qml plugin … will not be linked" several times in the box.
+  Harmless: the app loads those plugins at run time from the apt packages.
 
 ### Raspberry Pi
 

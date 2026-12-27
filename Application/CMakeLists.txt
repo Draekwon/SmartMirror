@@ -121,3 +121,9 @@ target_link_libraries(smartmirror PRIVATE
 )
 
 target_compile_options(smartmirror PRIVATE -Wall -Wextra)
+
+# For pi-build.sh: "cmake --install <build> --prefix <folder>" puts the binary
+# straight into <folder>, no bin/, so settings.json (created next to the
+# executable) ends up at the top of the app's folder. QML, fonts and the
+# provider libraries are compiled in, so there is nothing else to install.
+install(TARGETS smartmirror RUNTIME DESTINATION .)

@@ -24,9 +24,10 @@
      area; `PreviewData.qml` deleted (2026-11-14).
 4. [ ] Test it (only the climate display works so far). `Application/run.sh`
    builds and runs it on the Pi (eglfs, DRM node, hidden cursor, sensor probe)
-   and on the desktop; not yet run on the Pi itself.
-   - [ ] Build for the Pi on the desktop and deploy a `.tar.gz`, modelled on
-     MitoApp's `pi-build.sh` (`CLAUDE.md`, "Building for the Pi").
+   and on the desktop.
+   - [x] Build for the Pi on the desktop: `pi-build.sh` packs a `.tar.gz`
+     (2026-12-27; `CLAUDE.md`, "Building for the Pi").
+   - [x] First run on the Pi, from the archive (Sven, 2026-12-27).
    **5 and 6 are a stretch goal (2026-11-14): main functionality first, so
    item 8 comes before them.**
 5. [ ] Implement the Flutter web app. First check the web transport on the Pi
