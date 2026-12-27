@@ -15,10 +15,8 @@ EGLFS, without a desktop or compositor.
 
 Work in progress.
 
-- **Working on the Pi:** clock, indoor climate (SHT31 sensor), weather, settings
-  that reload while the app runs.
-- **In progress:** public transport. The library is done, but not connected to the
-  app yet.
+- **Working on the Pi:** clock, indoor climate (SHT31 sensor), weather, departures,
+  settings that reload while the app runs.
 - **Planned:** weather warnings, Pi health, switching the display off when nobody is
   there.
 
@@ -59,8 +57,12 @@ The script prints how to copy the result to the Pi and start it.
 ## Settings
 
 On its first start, the app creates a `settings.json` next to the executable. Set
-your own coordinates there; the default is the centre of Berlin. Changes apply as
-soon as the file is saved.
+your own coordinates and stops there; the defaults are the centre of Berlin and the
+U5 at Alexanderplatz. Changes apply as soon as the file is saved.
+
+Each stop needs the ids of its platforms, one per direction. [PLAN.md](PLAN.md)
+explains how to find them (search for "Finding a platform id").
+`transit_product` is 1 for S-Bahn, 2 for U-Bahn, 3 for tram and 4 for bus.
 
 ## Data sources
 

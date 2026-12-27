@@ -410,9 +410,9 @@ Last-good on disk (deferred together with `NetLib`, so after a restart an area s
 
 ### Settings
 
-**`settings.json`, next to the executable** (Sven, 2026-12-27). `CSettingsHandler` creates it with the defaults if it's missing, loads it at startup and reloads it when it changes; `CMainController` passes the presentation settings to `CMirrorState::SetSettings()` and the location to `CWeatherController`. A missing key falls back to its own default. A file that isn't valid JSON is ignored with a warning and the current settings stay. If the file is deleted while the app runs, live reload ends until the next start.
+**`settings.json`, next to the executable** (Sven, 2026-12-27). `CSettingsHandler` creates it with the defaults if it's missing, loads it at startup and reloads it when it changes; `CMainController` passes the presentation settings to `CMirrorState::SetSettings()`, the location to `CWeatherController`, and the stops to `CMirrorState::SetTransitStops()` and `CTransitController`. A missing key falls back to its own default. A file that isn't valid JSON is ignored with a warning and the current settings stay. If the file is deleted while the app runs, live reload ends until the next start.
 
-Today it holds two objects, `SPresentationSettings` and `CSettingsHandler::SLocation`. A file from before the split (all keys at the top level) still loads, but its values are ignored and the defaults apply: delete it once while the app is stopped.
+Today it holds `SPresentationSettings` (`MirrorTypes.h`) plus `SettingTypes::SLocation` and a list of `SettingTypes::STransitStop` (`SettingTypes.h`). Without `transit_stops` there are no stop cards; only a newly created file gets the default stop. A file from before the split (all keys at the top level) still loads, but its values are ignored and the defaults apply: delete it once while the app is stopped.
 
 ```json
 {
@@ -430,9 +430,19 @@ Today it holds two objects, `SPresentationSettings` and `CSettingsHandler::SLoca
         "warningsStaleSeconds": 1800,
         "weatherStaleSeconds": 2700,
         "windyGustKmh": 50
-    }
+    },
+    "transit_stops": [
+        {
+            "transit_stop_label": "S+U Alexanderplatz",
+            "transit_product": 2,
+            "transit_walk_minutes": 0,
+            "transit_platform_ids": ["de-VBB_de:11000:900100003::3", "de-VBB_de:11000:900100003::4"]
+        }
+    ]
 }
 ```
+
+One entry per stop card, in display order. A platform id is one platform or bus stop pole, i.e. one direction; two platforms get one row each. `transit_product` is the number of `CTransitController::EProduct` (1 S-Bahn, 2 U-Bahn, 3 tram, 4 bus). The label is also the stop's `sKey` in `MirrorState`, so it must be unique.
 
 **Still a sketch:** what the providers and the display will need on top of that. Add each part together with the feature that reads it. The comments are for this document only: `QJsonDocument` rejects them, so the real file can't have any.
 
@@ -450,15 +460,6 @@ Today it holds two objects, `SPresentationSettings` and `CSettingsHandler::SLoca
     "climate": { "bus": "/dev/i2c-1", "address": "0x44", "pollSeconds": 60 }
   },
   "piHealth": { "pollSeconds": 15 },
-  // One entry per stop card, in display order. A platform id is one platform or
-  // bus stop pole, i.e. one direction. Two platforms -> one row for each.
-  // The first platform id can double as the stop's sKey in MirrorState.
-  "transit_settings": {
-    "stops": [{
-      "label": "Alexanderplatz", "product": "subway", "walk_seconds": 300,
-      "platform_ids": ["de-VBB_de:11000:900100003::1"]
-    }]
-  },
   "destinations": {
     "rules": [
       { "days": ["mon","tue","wed","thu","fri"], "from": "05:30", "to": "10:30", "mode": "work" },
@@ -527,7 +528,7 @@ S1 and S2 are answered (2026-09-12), which is what settled the graphics-platform
 
 **M2 — Weather.** `WeatherLib` (written by Claude at Sven's request, 2026-12-27): request with a 10 s timeout and parsing, kept minimal; no `NetLib`, cache or retry in it. Coordinates in `settings.json` and the wiring in `CMainController` are done and run on the Pi (Sven, 2026-12-27). The WMO-code → icon map goes in the UI.
 
-**M3 — Transit.** `TransitLib` (written by Claude at Sven's request, 2026-12-27): one request per stop, 10 s timeout, parsing and the platform filter, kept as small as `WeatherLib`. The UI side (`ReachabilityCalculator`, `DepartureModel`) exists. Open: the stops in `settings.json` and the wiring in `CMainController`.
+**M3 — Transit.** `TransitLib` (written by Claude at Sven's request, 2026-12-27): one request per stop, 10 s timeout, parsing and the platform filter, kept as small as `WeatherLib`. The UI side (`ReachabilityCalculator`, `DepartureModel`) exists. The stops in `settings.json` and the wiring in `CMainController` are done and run on the Pi (Sven, 2026-12-27).
 
 **M4 — DWD warnings.** `WarningsLib`, feeding the shared warnings list in `MirrorState`; `WarningsModel` in the UI shows both feeds.
 

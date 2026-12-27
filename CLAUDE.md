@@ -32,7 +32,8 @@ timers, config, sleep/wake, and it creates, starts and connects the UI.
   to the executable** (Sven, 2026-12-27; not `/etc`, not `~/.config`), reloads it
   live, and hands the result to `CMainController`. `PLAN.md` §4, "Settings".
 - `src/Types/`: `MirrorTypes.h` (plain structs; `MirrorTypes.cpp` converts the
-  settings to and from JSON) and `MirrorState.h/.cpp` (latest
+  settings to and from JSON), `SettingTypes.h/.cpp` (Sven's: location and transit
+  stops as they stand in `settings.json`) and `MirrorState.h/.cpp` (latest
   snapshot + freshness per domain). Helper data structures of the app, not
   libraries (Sven, 2026-11-14). `CMainController` converts provider results
   into these and writes `MirrorState`.

@@ -4,13 +4,8 @@
 
 One library each under `libraries/`. Each brings its own settings along.
 
-1. [ ] Public transport (Transitous).
-   - [x] `TransitLib` (by Claude, 2026-12-27).
-   - [ ] Stops in `settings.json`, wiring in `CMainController`.
-   - [x] Licence (MIT) and README with a link to
-     <https://transitous.org/sources/>.
-   - [ ] Before regular use: make the repo public and use its URL as the contact
-     in the User-Agent.
+1. [ ] Make the repo public. Transitous requires it for regular use, and the
+   User-Agent already gives its URL as the contact.
 2. [ ] Weather warnings (DWD).
 3. [ ] Pi health (temperature, throttling).
 4. [ ] Calendar. Source not chosen yet.
@@ -40,6 +35,9 @@ One library each under `libraries/`. Each brings its own settings along.
 - [x] `ClimateSensorLib`, running on the Pi.
 - [x] Weather: `WeatherLib` (by Claude), coordinates in `settings.json`, running on
   the Pi (2026-12-27).
+- [x] Public transport: `TransitLib` (by Claude), stops in `settings.json`, running
+  on the Pi (2026-12-27).
+- [x] Licence (MIT) and README with a link to <https://transitous.org/sources/>.
 - [x] App framework: `CMainController`, `MirrorState`, `settings.json` with live
   reload.
 - [x] UI (by Claude): all areas, including empty and error states.
