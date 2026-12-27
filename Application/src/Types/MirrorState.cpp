@@ -148,7 +148,7 @@ void CMirrorState::SetWeatherError(const QString& sMessage)
 
 const QList<STransitStop>& CMirrorState::GetTransitStops() const
 {
-    return m_lTransitStops;
+    return m_aTransitStops;
 }
 
 SFreshness CMirrorState::GetTransitFreshness(const QString& sStopKey) const
@@ -158,9 +158,9 @@ SFreshness CMirrorState::GetTransitFreshness(const QString& sStopKey) const
 
 int CMirrorState::FindStop(const QString& sStopKey) const
 {
-    for (int nIndex = 0; nIndex < m_lTransitStops.size(); ++nIndex)
+    for (int nIndex = 0; nIndex < m_aTransitStops.size(); ++nIndex)
     {
-        if (m_lTransitStops.at(nIndex).sKey == sStopKey)
+        if (m_aTransitStops.at(nIndex).sKey == sStopKey)
         {
             return nIndex;
         }
@@ -168,17 +168,17 @@ int CMirrorState::FindStop(const QString& sStopKey) const
     return -1;
 }
 
-void CMirrorState::SetTransitStops(const QList<STransitStop>& lStops)
+void CMirrorState::SetTransitStops(const QList<STransitStop>& aStops)
 {
-    QList<STransitStop> lNewStops;
+    QList<STransitStop> aNewStops;
     QMap<QString, SFreshness> mNewFreshness;
 
-    for (const STransitStop& oConfigured : lStops)
+    for (const STransitStop& oConfigured : aStops)
     {
         STransitStop oStop = oConfigured;
         const int nOld = FindStop(oStop.sKey);
-        oStop.lDepartures = nOld >= 0 ? m_lTransitStops.at(nOld).lDepartures : QList<SDeparture>();
-        lNewStops.append(oStop);
+        oStop.aDepartures = nOld >= 0 ? m_aTransitStops.at(nOld).aDepartures : QList<SDeparture>();
+        aNewStops.append(oStop);
 
         if (m_mTransitFreshness.contains(oStop.sKey))
         {
@@ -186,12 +186,12 @@ void CMirrorState::SetTransitStops(const QList<STransitStop>& lStops)
         }
     }
 
-    m_lTransitStops = lNewStops;
+    m_aTransitStops = aNewStops;
     m_mTransitFreshness = mNewFreshness;
     emit TransitChanged();
 }
 
-void CMirrorState::SetDepartures(const QString& sStopKey, const QList<SDeparture>& lDepartures)
+void CMirrorState::SetDepartures(const QString& sStopKey, const QList<SDeparture>& aDepartures)
 {
     const int nIndex = FindStop(sStopKey);
     if (nIndex < 0)
@@ -199,7 +199,7 @@ void CMirrorState::SetDepartures(const QString& sStopKey, const QList<SDeparture
         qWarning() << "CMirrorState::SetDepartures: no configured stop" << sStopKey;
         return;
     }
-    m_lTransitStops[nIndex].lDepartures = lDepartures;
+    m_aTransitStops[nIndex].aDepartures = aDepartures;
     MarkSuccess(m_mTransitFreshness[sStopKey]);
     emit TransitChanged();
 }
@@ -227,9 +227,9 @@ SFreshness CMirrorState::GetWarningsFreshness(EWarningSource eSource) const
     return m_mWarningsFreshness.value(eSource);
 }
 
-void CMirrorState::SetWarnings(EWarningSource eSource, const QList<SWarning>& lWarnings)
+void CMirrorState::SetWarnings(EWarningSource eSource, const QList<SWarning>& aWarnings)
 {
-    m_mWarnings.insert(eSource, lWarnings);
+    m_mWarnings.insert(eSource, aWarnings);
     MarkSuccess(m_mWarningsFreshness[eSource]);
     emit WarningsChanged();
 }

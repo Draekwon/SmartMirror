@@ -39,8 +39,10 @@ BUILD_PACKAGES=(
 )
 # What the app needs at run time and packages.txt can't work out by itself (see
 # below). DejaVu is the fallback for characters the built-in Barlow lacks:
-# Raspberry Pi OS Lite has no fonts at all.
+# Raspberry Pi OS Lite has no fonts at all. ca-certificates: without them every
+# HTTPS request (weather) fails.
 RUNTIME_PACKAGES=(
+    ca-certificates
     fonts-dejavu-core
     qml6-module-qtquick
     qml6-module-qtquick-shapes

@@ -12,53 +12,53 @@ CStopModel::CStopModel(QObject* parent)
 
 const QList<CStopModel::SRow>& CStopModel::GetRows() const
 {
-    return m_lRows;
+    return m_aRows;
 }
 
 void CStopModel::Update(const CMirrorState& oMirrorState, const QDateTime& oNow)
 {
-    const QList<STransitStop>& lStops = oMirrorState.GetTransitStops();
+    const QList<STransitStop>& aStops = oMirrorState.GetTransitStops();
     const SPresentationSettings& oSettings = oMirrorState.GetSettings();
 
-    QStringList lNewKeys;
-    for (const STransitStop& oStop : lStops)
+    QStringList aNewKeys;
+    for (const STransitStop& oStop : aStops)
     {
-        lNewKeys.append(oStop.sKey);
+        aNewKeys.append(oStop.sKey);
     }
-    QStringList lOldKeys;
-    for (const SRow& oRow : m_lRows)
+    QStringList aOldKeys;
+    for (const SRow& oRow : m_aRows)
     {
-        lOldKeys.append(oRow.sKey);
+        aOldKeys.append(oRow.sKey);
     }
 
     // A different set of stops: the config changed. Rebuild the rows and give
     // each stop a fresh departure model.
-    if (lNewKeys != lOldKeys)
+    if (aNewKeys != aOldKeys)
     {
         beginResetModel();
-        for (const SRow& oRow : m_lRows)
+        for (const SRow& oRow : m_aRows)
         {
             // Later, not now: the stop cards that bind to it go away with the
             // reset, but only once the event loop gets to it.
             oRow.pDepartures->deleteLater();
         }
-        m_lRows.clear();
-        for (const STransitStop& oStop : lStops)
+        m_aRows.clear();
+        for (const STransitStop& oStop : aStops)
         {
             SRow oRow;
             oRow.sKey = oStop.sKey;
             oRow.pDepartures = new CDepartureModel(this);
-            m_lRows.append(oRow);
+            m_aRows.append(oRow);
         }
         endResetModel();
     }
 
-    for (qsizetype nIndex = 0; nIndex < lStops.size(); ++nIndex)
+    for (qsizetype nIndex = 0; nIndex < aStops.size(); ++nIndex)
     {
-        const STransitStop& oStop = lStops.at(nIndex);
-        SRow& oRow = m_lRows[nIndex];
+        const STransitStop& oStop = aStops.at(nIndex);
+        SRow& oRow = m_aRows[nIndex];
 
-        oRow.pDepartures->Update(oStop.lDepartures, oStop.nWalkSeconds, oSettings, oNow);
+        oRow.pDepartures->Update(oStop.aDepartures, oStop.nWalkSeconds, oSettings, oNow);
 
         const SFreshness oFreshness = oMirrorState.GetTransitFreshness(oStop.sKey);
         const int nViewState = ViewState(oFreshness, oSettings.nTransitStaleSeconds, oNow);
@@ -84,16 +84,16 @@ void CStopModel::Update(const CMirrorState& oMirrorState, const QDateTime& oNow)
 
 int CStopModel::rowCount(const QModelIndex& oParent) const
 {
-    return oParent.isValid() ? 0 : static_cast<int>(m_lRows.size());
+    return oParent.isValid() ? 0 : static_cast<int>(m_aRows.size());
 }
 
 QVariant CStopModel::data(const QModelIndex& oIndex, int nRole) const
 {
-    if (!oIndex.isValid() || oIndex.row() >= m_lRows.size())
+    if (!oIndex.isValid() || oIndex.row() >= m_aRows.size())
     {
         return QVariant();
     }
-    const SRow& oRow = m_lRows.at(oIndex.row());
+    const SRow& oRow = m_aRows.at(oIndex.row());
 
     switch (nRole)
     {

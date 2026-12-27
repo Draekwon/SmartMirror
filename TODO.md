@@ -4,11 +4,10 @@
 
 One library each under `libraries/`. Each brings its own settings along.
 
-1. [ ] Weather (Open-Meteo; needs coordinates in `settings.json`).
-2. [ ] Public transport (VBB; needs stops, lines, walking times).
-3. [ ] Weather warnings (DWD).
-4. [ ] Pi health (temperature, throttling).
-5. [ ] Calendar. Source not chosen yet.
+1. [ ] Public transport (VBB; needs stops, lines, walking times).
+2. [ ] Weather warnings (DWD).
+3. [ ] Pi health (temperature, throttling).
+4. [ ] Calendar. Source not chosen yet.
 
 ## Later
 
@@ -29,6 +28,8 @@ One library each under `libraries/`. Each brings its own settings along.
 ## Done
 
 - [x] `ClimateSensorLib`, running on the Pi.
+- [x] Weather: `WeatherLib` (by Claude), coordinates in `settings.json`, running on
+  the Pi (2026-12-27).
 - [x] App framework: `CMainController`, `MirrorState`, `settings.json` with live
   reload.
 - [x] UI (by Claude): all areas, including empty and error states.

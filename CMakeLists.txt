@@ -22,6 +22,7 @@ qt_standard_project_setup(REQUIRES 6.8)
 # Libraries first: the app links them, so their targets must exist when
 # Application/CMakeLists.txt is processed.
 add_subdirectory(libraries/ClimateSensorLib)
+add_subdirectory(libraries/WeatherLib)
 
 add_subdirectory(Application)
 

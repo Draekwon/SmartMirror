@@ -54,13 +54,13 @@ void CWarningsModel::Update(const CMirrorState& oMirrorState, const QDateTime& o
     };
     const QString sSeparator = QStringLiteral(" · ");
 
-    QList<SRow> lRows;
+    QList<SRow> aRows;
     for (const EWarningSource eSource : SOURCES)
     {
         const SFreshness oFreshness = oMirrorState.GetWarningsFreshness(eSource);
         if (IsFailing(oFreshness))
         {
-            lRows.append({ SourceTag(eSource) + sSeparator + QStringLiteral("UPDATE FAILED"),
+            aRows.append({ SourceTag(eSource) + sSeparator + QStringLiteral("UPDATE FAILED"),
                            ViewError(oFreshness), 2 });
         }
 
@@ -79,36 +79,36 @@ void CWarningsModel::Update(const CMirrorState& oMirrorState, const QDateTime& o
             {
                 sTag += sSeparator + UntilText(oWarning.oEnd, oNow);
             }
-            lRows.append({ sTag, oWarning.sText, SeverityLevel(oWarning.eSeverity) });
+            aRows.append({ sTag, oWarning.sText, SeverityLevel(oWarning.eSeverity) });
         }
     }
 
     // Most severe first; within a level, the source order above.
-    std::stable_sort(lRows.begin(), lRows.end(), [](const SRow& oA, const SRow& oB) {
+    std::stable_sort(aRows.begin(), aRows.end(), [](const SRow& oA, const SRow& oB) {
         return oA.nSeverity > oB.nSeverity;
     });
 
-    if (lRows == m_lRows)
+    if (aRows == m_aRows)
     {
         return;
     }
     beginResetModel();
-    m_lRows = lRows;
+    m_aRows = aRows;
     endResetModel();
 }
 
 int CWarningsModel::rowCount(const QModelIndex& oParent) const
 {
-    return oParent.isValid() ? 0 : static_cast<int>(m_lRows.size());
+    return oParent.isValid() ? 0 : static_cast<int>(m_aRows.size());
 }
 
 QVariant CWarningsModel::data(const QModelIndex& oIndex, int nRole) const
 {
-    if (!oIndex.isValid() || oIndex.row() >= m_lRows.size())
+    if (!oIndex.isValid() || oIndex.row() >= m_aRows.size())
     {
         return QVariant();
     }
-    const SRow& oRow = m_lRows.at(oIndex.row());
+    const SRow& oRow = m_aRows.at(oIndex.row());
 
     switch (nRole)
     {

@@ -14,7 +14,7 @@ The same data is also served to a **Flutter web app** (`web_monitor/`), so the m
 
 **State (2026-11-14, later):** `MirrorTypes` and `MirrorState` exist in `Application/src/Types/` (written by Claude at Sven's request, the first part of item 2; part of the app, not libraries), and the UI reads them through C++ adapters; `PreviewData.qml` is gone. **No dummy data** (Sven, 2026-11-14): an area with no data shows nothing, and every area can show an error instead of its data or next to it. Only the climate sensor feeds `MirrorState` so far, so on the desktop the screen shows the clock and a climate error, and nothing else.
 
-**State (2026-12-27):** Settings are loaded from `settings.json` by `CSettingsHandler` (Sven), so far only `SPresentationSettings` (§4, "Settings"). `pi-build.sh` builds the app for the Pi on the desktop and packs a `.tar.gz` (`CLAUDE.md`, "Building for the Pi"); it runs on the Pi. **Presence is postponed:** the PIR sensor went into another project and a new one will be bought later. Until then nothing calls `SetAwake(false)`, so the display stays on.
+**State (2026-12-27):** Settings are loaded from `settings.json` by `CSettingsHandler` (Sven), so far `SPresentationSettings` and the location for the weather (§4, "Settings"). `pi-build.sh` builds the app for the Pi on the desktop and packs a `.tar.gz` (`CLAUDE.md`, "Building for the Pi"); it runs on the Pi. **Presence is postponed:** the PIR sensor went into another project and a new one will be bought later. Until then nothing calls `SetAwake(false)`, so the display stays on.
 
 ### The content budget
 
@@ -289,12 +289,14 @@ deploy/smartmirror.service         # planned: Restart=always, WatchdogSec
 fixtures/                          # recorded API JSON — the offline dev loop
 libraries/           # only providers and their transport; none of them sees the app
   # shared
-  NetLib/           HttpClient (QNAM + timeout, jittered backoff, ETag), JsonCache → QtNetwork
+  (NetLib/)         deferred (Sven, 2026-12-27): split shared network code out
+                    only if TransitLib really needs the same as WeatherLib
   # providers
   ClimateSensorLib/ CClimateController — SHT3x over raw I2C. DONE      → QtCore
   PresenceLib/      IPresenceSource, GpiodPresenceSource (libgpiod v2 + QSocketNotifier)
   PiHealthLib/      PiHealthProvider (sysfs temp + throttle bitmask, 24 h ring buffer)
-  WeatherLib/       WeatherProvider — Open-Meteo parsing, WMO codes     → NetLib
+  WeatherLib/       CWeatherController — one Open-Meteo request, parsed. DONE
+                                                                        → QtNetwork
   TransitLib/       TransitProvider, StopWatch, DisruptionAggregator,
                     DestinationResolver (pure; the app calls it and
                     writes the active mode into MirrorState)            → NetLib
@@ -315,7 +317,8 @@ Application/        the executable — also the backing target of the QML module
                     --fail-* --no-ui --no-web)
     GlobalFunctions RunningOnRaspberryPi(), RunningOnEglfs()
     SettingsHandler Sven's. Reads settings.json, watches it, emits
-                    SettingsChanged() when a value really changed
+                    PresentationSettingsChanged() /
+                    LocationSettingsChanged() when a value really changed
     MainController  Sven's. Controls everything: owns CMirrorState, the
                     providers and their timers, config, presence / sleep, and
                     creates, starts and connects CUiController
@@ -402,25 +405,31 @@ Instead of consumers connecting to provider signals directly:
 - **Freshness in one place.** Each domain's `Freshness` (last success, last error) replaces the old `HealthRegistry`. Both consumers derive stale badges from the same facts, and the status-bar health dots read from it.
 - **Mocking is one class.** `--mock` doesn't need a mock per provider interface: `MockFeeder` writes fixture snapshots into `MirrorState` and no provider is constructed. `--fail-transit` marks that domain's freshness as failing. Provider *parsing* is still tested per library against recorded fixtures.
 
-Last-good on disk stays where it was: `NetLib`'s `JsonCache` keeps the raw API responses, and providers re-parse them at boot. That avoids writing a serialiser for every `MirrorTypes` struct just for persistence.
+Last-good on disk (deferred together with `NetLib`, so after a restart an area stays empty until its first fetch): `NetLib`'s `JsonCache` keeps the raw API responses, and providers re-parse them at boot. That avoids writing a serialiser for every `MirrorTypes` struct just for persistence.
 
 ### Settings
 
-**`settings.json`, next to the executable** (Sven, 2026-12-27). `CSettingsHandler` creates it with the defaults if it's missing, loads it at startup and reloads it when it changes; `CMainController` passes the result to `CMirrorState::SetSettings()`. A missing key falls back to its own default. A file that isn't valid JSON is ignored with a warning and the current settings stay. If the file is deleted while the app runs, live reload ends until the next start.
+**`settings.json`, next to the executable** (Sven, 2026-12-27). `CSettingsHandler` creates it with the defaults if it's missing, loads it at startup and reloads it when it changes; `CMainController` passes the presentation settings to `CMirrorState::SetSettings()` and the location to `CWeatherController`. A missing key falls back to its own default. A file that isn't valid JSON is ignored with a warning and the current settings stay. If the file is deleted while the app runs, live reload ends until the next start.
 
-Today it holds `SPresentationSettings` and nothing else:
+Today it holds two objects, `SPresentationSettings` and `CSettingsHandler::SLocation`. A file from before the split (all keys at the top level) still loads, but its values are ignored and the defaults apply: delete it once while the app is stopped.
 
 ```json
 {
-    "climateStaleSeconds": 300,
-    "hurrySeconds": 120,
-    "piHealthStaleSeconds": 60,
-    "socCriticalC": 78,
-    "socWarnC": 70,
-    "transitStaleSeconds": 120,
-    "warningsStaleSeconds": 1800,
-    "weatherStaleSeconds": 2700,
-    "windyGustKmh": 50
+    "location_settings": {
+        "location_latitude": 52.52,
+        "location_longitude": 13.40
+    },
+    "presentation_settings": {
+        "climateStaleSeconds": 300,
+        "hurrySeconds": 120,
+        "piHealthStaleSeconds": 60,
+        "socCriticalC": 78,
+        "socWarnC": 70,
+        "transitStaleSeconds": 120,
+        "warningsStaleSeconds": 1800,
+        "weatherStaleSeconds": 2700,
+        "windyGustKmh": 50
+    }
 }
 ```
 
@@ -434,7 +443,7 @@ Today it holds `SPresentationSettings` and nothing else:
   // Only matters once there is a web API (stretch goal). ui: false never starts the QML engine (headless, web only).
   // Port and bind address are placeholders until the web transport is chosen.
   "consumers": { "ui": true, "web": { "enabled": true, "port": 8080, "bind": "0.0.0.0" } },
-  "location": { "lat": 52.52, "lon": 13.40, "dwdWarncellId": "..." },
+  "location_settings": { "dwdWarncellId": "..." },   // next to latitude / longitude
   "sensors": {
     "pir":     { "chipLabel": "pinctrl-bcm2711", "line": 17, "activeHigh": true },
     "climate": { "bus": "/dev/i2c-1", "address": "0x44", "pollSeconds": 60 }
@@ -517,7 +526,7 @@ S1 and S2 are answered (2026-09-12), which is what settled the graphics-platform
 
 **M1 — Config, clock, health.** JSON settings + live reload (done 2026-12-27 for `SPresentationSettings`), 1 Hz clock, `Freshness` per domain in `MirrorState` with stale badges wired through, and **`PiHealthLib`** — it needs no network and no I2C, so it's the first thing that produces real data from real hardware and a cheap early win. Mock it on the desktop by pointing the two paths at fixture files. Also wire in `ClimateSensorLib` here (already done): the app wraps its signal into a `ClimateReading`.
 
-**M2 — Weather.** `NetLib` (`HttpClient` with timeout, jittered backoff, ETag; `JsonCache`), then `WeatherLib`: Open-Meteo parsing, fixtures + first tests. The WMO-code → icon map goes in the UI.
+**M2 — Weather.** `WeatherLib` (written by Claude at Sven's request, 2026-12-27): request with a 10 s timeout and parsing, kept minimal; no `NetLib`, cache or retry in it. Coordinates in `settings.json` and the wiring in `CMainController` are done and run on the Pi (Sven, 2026-12-27). The WMO-code → icon map goes in the UI.
 
 **M3 — Transit (the big one).** `TransitLib`: HAFAS response parsing, `StopWatch`, `DestinationResolver`, `DisruptionAggregator` from `remarks`. In the UI: `ReachabilityCalculator` and `DepartureModel`. Drive this test-first off recorded fixtures — it's pure logic and deserves real tests.
 

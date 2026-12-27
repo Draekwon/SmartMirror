@@ -88,8 +88,8 @@ struct SDailyForecast
 struct SWeather
 {
     SCurrentWeather oCurrent;
-    QList<SHourlyForecast> lHourly;             //!< ascending, from the current hour on
-    QList<SDailyForecast> lDaily;               //!< ascending, starting today
+    QList<SHourlyForecast> aHourly;             //!< ascending, from the current hour on
+    QList<SDailyForecast> aDaily;               //!< ascending, starting today
 };
 
 
@@ -135,7 +135,7 @@ struct STransitStop
     int nWalkSeconds = 0;
     //! Already narrowed to the whitelisted lines and the active directions.
     //! Any order; consumers sort and drop what can't be reached any more.
-    QList<SDeparture> lDepartures;
+    QList<SDeparture> aDepartures;
 };
 
 

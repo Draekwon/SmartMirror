@@ -42,10 +42,10 @@ int main(int argc, char* argv[])
 
     if (oParser.isSet(oWindowOption))
     {
-        const QStringList lParts = oParser.value(oWindowOption).split(QLatin1Char('x'));
-        if (lParts.size() == 2)
+        const QStringList aParts = oParser.value(oWindowOption).split(QLatin1Char('x'));
+        if (aParts.size() == 2)
         {
-            oUiOptions.oWindowSize = QSize(lParts.at(0).toInt(), lParts.at(1).toInt());
+            oUiOptions.oWindowSize = QSize(aParts.at(0).toInt(), aParts.at(1).toInt());
         }
         if (!oUiOptions.oWindowSize.isValid() || oUiOptions.oWindowSize.isEmpty())
         {

@@ -43,8 +43,8 @@ public:
 public:
     explicit CForecastModel(QObject* parent = nullptr);
 
-    //! Resets the model if lRows differs from what it shows.
-    void SetRows(const QList<SRow>& lRows);
+    //! Resets the model if aRows differs from what it shows.
+    void SetRows(const QList<SRow>& aRows);
 
     // QAbstractListModel
     int rowCount(const QModelIndex& oParent = QModelIndex()) const override;
@@ -52,5 +52,5 @@ public:
     QHash<int, QByteArray> roleNames() const override;
 
 private:
-    QList<SRow> m_lRows;
+    QList<SRow> m_aRows;
 };

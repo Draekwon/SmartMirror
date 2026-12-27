@@ -91,7 +91,7 @@ void CMirrorAdapter::RefreshStatus()
     // with no provider yet stays invisible instead of showing a dot that
     // means nothing.
     const auto AddHealth = [&oView](const QString& sLabel, int nState) {
-        oView.lHealth.append(QVariantMap{ { QStringLiteral("label"), sLabel },
+        oView.aHealth.append(QVariantMap{ { QStringLiteral("label"), sLabel },
                                           { QStringLiteral("state"), nState } });
     };
 
@@ -192,7 +192,7 @@ void CMirrorAdapter::RefreshWeather()
 {
     const SPresentationSettings& oSettings = m_oMirrorState.GetSettings();
     SWeatherView oView;
-    QList<CForecastModel::SRow> lForecast;
+    QList<CForecastModel::SRow> aForecast;
 
     const SFreshness& oFreshness = m_oMirrorState.GetWeatherFreshness();
     oView.nState = ViewState(oFreshness, oSettings.nWeatherStaleSeconds, m_oNow);
@@ -209,7 +209,7 @@ void CMirrorAdapter::RefreshWeather()
 
         // Today's max / min, and whichever sun event comes next.
         const QDate oToday = m_oNow.toLocalTime().date();
-        for (const SDailyForecast& oDay : oWeather->lDaily)
+        for (const SDailyForecast& oDay : oWeather->aDaily)
         {
             if (oDay.oDate == oToday)
             {
@@ -240,11 +240,11 @@ void CMirrorAdapter::RefreshWeather()
         for (int nColumn = 0; nColumn < 7; ++nColumn)
         {
             const QDateTime oSlot = oStart.addSecs(nColumn * 2 * 3600);
-            for (const SHourlyForecast& oHour : oWeather->lHourly)
+            for (const SHourlyForecast& oHour : oWeather->aHourly)
             {
                 if (oHour.oTime == oSlot)
                 {
-                    lForecast.append({ oSlot.time().hour(), oHour.nWeatherCode, oHour.bIsDay,
+                    aForecast.append({ oSlot.time().hour(), oHour.nWeatherCode, oHour.bIsDay,
                                        oHour.fTemperatureC, oHour.nPrecipitationProbability });
                     break;
                 }
@@ -252,7 +252,7 @@ void CMirrorAdapter::RefreshWeather()
         }
     }
 
-    m_oForecastModel.SetRows(lForecast);
+    m_oForecastModel.SetRows(aForecast);
 
     if (!(oView == m_oWeather))
     {
@@ -278,11 +278,11 @@ void CMirrorAdapter::RefreshTransit()
         // Next Best: of the visible rows, the departure you can still catch
         // without hurrying that has you leave soonest (PLAN.md §4, "The UI
         // inside the app"). Cancelled ones obviously don't count.
-        const QList<CDepartureModel::SRow>& lRows = oStop.pDepartures->GetRows();
-        const qsizetype nVisible = qMin<qsizetype>(lRows.size(), CDepartureModel::VISIBLE_ROWS);
+        const QList<CDepartureModel::SRow>& aRows = oStop.pDepartures->GetRows();
+        const qsizetype nVisible = qMin<qsizetype>(aRows.size(), CDepartureModel::VISIBLE_ROWS);
         for (qsizetype nIndex = 0; nIndex < nVisible; ++nIndex)
         {
-            const CDepartureModel::SRow& oRow = lRows.at(nIndex);
+            const CDepartureModel::SRow& oRow = aRows.at(nIndex);
             if (oRow.oDeparture.bCancelled || oRow.oReachability.bHurry)
             {
                 continue;

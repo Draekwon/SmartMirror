@@ -39,12 +39,12 @@ bool CUiController::Start(const SOptions& oOptions)
     // resource system, and loadFromModule() doesn't need to know that.
     m_oEngine.loadFromModule("MirrorUi", "Main");
 
-    const QList<QObject*> lRootObjects = m_oEngine.rootObjects();
-    if (lRootObjects.isEmpty())
+    const QList<QObject*> aRootObjects = m_oEngine.rootObjects();
+    if (aRootObjects.isEmpty())
     {
         return false;
     }
-    m_pWindow = qobject_cast<QQuickWindow*>(lRootObjects.constFirst());
+    m_pWindow = qobject_cast<QQuickWindow*>(aRootObjects.constFirst());
     if (!m_pWindow)
     {
         return false;

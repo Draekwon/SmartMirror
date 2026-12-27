@@ -118,6 +118,7 @@ target_include_directories(smartmirror PRIVATE
 target_link_libraries(smartmirror PRIVATE
     Qt6::Quick
     ClimateSensorLib
+    WeatherLib
 )
 
 target_compile_options(smartmirror PRIVATE -Wall -Wextra)

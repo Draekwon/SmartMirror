@@ -55,7 +55,7 @@ public:
     explicit CDepartureModel(QObject* parent = nullptr);
 
     //! Recomputes the rows from a stop's departures at oNow.
-    void Update(const QList<SDeparture>& lDepartures,
+    void Update(const QList<SDeparture>& aDepartures,
                 int nWalkSeconds,
                 const SPresentationSettings& oSettings,
                 const QDateTime& oNow);
@@ -69,8 +69,8 @@ public:
 
 private:
     static QString KeyOf(const SDeparture& oDeparture);
-    void ApplyRows(const QList<SRow>& lNewRows);
+    void ApplyRows(const QList<SRow>& aNewRows);
 
 private:
-    QList<SRow> m_lRows;
+    QList<SRow> m_aRows;
 };

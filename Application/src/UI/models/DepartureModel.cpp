@@ -12,7 +12,7 @@ CDepartureModel::CDepartureModel(QObject* parent)
 
 const QList<CDepartureModel::SRow>& CDepartureModel::GetRows() const
 {
-    return m_lRows;
+    return m_aRows;
 }
 
 QString CDepartureModel::KeyOf(const SDeparture& oDeparture)
@@ -27,36 +27,36 @@ QString CDepartureModel::KeyOf(const SDeparture& oDeparture)
          + QString::number(oDeparture.oPlannedWhen.toMSecsSinceEpoch());
 }
 
-void CDepartureModel::Update(const QList<SDeparture>& lDepartures,
+void CDepartureModel::Update(const QList<SDeparture>& aDepartures,
                              int nWalkSeconds,
                              const SPresentationSettings& oSettings,
                              const QDateTime& oNow)
 {
-    QList<SRow> lNewRows;
-    for (const SDeparture& oDeparture : lDepartures)
+    QList<SRow> aNewRows;
+    for (const SDeparture& oDeparture : aDepartures)
     {
         const SReachability oReachability =
             CalculateReachability(oDeparture, nWalkSeconds, oSettings.nHurrySeconds, oNow);
         if (!oReachability.bMissed)
         {
-            lNewRows.append({ KeyOf(oDeparture), oDeparture, oReachability });
+            aNewRows.append({ KeyOf(oDeparture), oDeparture, oReachability });
         }
     }
 
-    std::stable_sort(lNewRows.begin(), lNewRows.end(), [](const SRow& oA, const SRow& oB) {
+    std::stable_sort(aNewRows.begin(), aNewRows.end(), [](const SRow& oA, const SRow& oB) {
         return oA.oReachability.oEffectiveWhen < oB.oReachability.oEffectiveWhen;
     });
 
     constexpr qsizetype nKeep = VISIBLE_ROWS + 1;
-    if (lNewRows.size() > nKeep)
+    if (aNewRows.size() > nKeep)
     {
-        lNewRows.resize(nKeep);
+        aNewRows.resize(nKeep);
     }
 
     // Keys must be unique for the diff below. Two entries for the same trip
     // would be bad data, but shouldn't break the board.
     QSet<QString> setSeen;
-    for (SRow& oRow : lNewRows)
+    for (SRow& oRow : aNewRows)
     {
         while (setSeen.contains(oRow.sKey))
         {
@@ -65,25 +65,25 @@ void CDepartureModel::Update(const QList<SDeparture>& lDepartures,
         setSeen.insert(oRow.sKey);
     }
 
-    ApplyRows(lNewRows);
+    ApplyRows(aNewRows);
 }
 
-void CDepartureModel::ApplyRows(const QList<SRow>& lNewRows)
+void CDepartureModel::ApplyRows(const QList<SRow>& aNewRows)
 {
     QSet<QString> setNewKeys;
-    for (const SRow& oRow : lNewRows)
+    for (const SRow& oRow : aNewRows)
     {
         setNewKeys.insert(oRow.sKey);
     }
 
     // 1. Rows that are gone (rolled off, or no longer delivered). Bottom-up,
     //    so the indices of the rows still to check don't move.
-    for (qsizetype nIndex = m_lRows.size() - 1; nIndex >= 0; --nIndex)
+    for (qsizetype nIndex = m_aRows.size() - 1; nIndex >= 0; --nIndex)
     {
-        if (!setNewKeys.contains(m_lRows.at(nIndex).sKey))
+        if (!setNewKeys.contains(m_aRows.at(nIndex).sKey))
         {
             beginRemoveRows(QModelIndex(), static_cast<int>(nIndex), static_cast<int>(nIndex));
-            m_lRows.removeAt(nIndex);
+            m_aRows.removeAt(nIndex);
             endRemoveRows();
         }
     }
@@ -91,50 +91,50 @@ void CDepartureModel::ApplyRows(const QList<SRow>& lNewRows)
     // 2. Walk the new order. A known key in place is updated; an unknown one
     //    is inserted there. A known key further down means two departures
     //    swapped order, which inserts and removes can't express: reset.
-    for (qsizetype nIndex = 0; nIndex < lNewRows.size(); ++nIndex)
+    for (qsizetype nIndex = 0; nIndex < aNewRows.size(); ++nIndex)
     {
-        const SRow& oNew = lNewRows.at(nIndex);
-        if (nIndex < m_lRows.size() && m_lRows.at(nIndex).sKey == oNew.sKey)
+        const SRow& oNew = aNewRows.at(nIndex);
+        if (nIndex < m_aRows.size() && m_aRows.at(nIndex).sKey == oNew.sKey)
         {
-            m_lRows[nIndex] = oNew;
+            m_aRows[nIndex] = oNew;
             continue;
         }
 
-        const bool bFurtherDown = std::any_of(m_lRows.cbegin() + nIndex, m_lRows.cend(),
+        const bool bFurtherDown = std::any_of(m_aRows.cbegin() + nIndex, m_aRows.cend(),
                                               [&oNew](const SRow& oRow) { return oRow.sKey == oNew.sKey; });
         if (bFurtherDown)
         {
             beginResetModel();
-            m_lRows = lNewRows;
+            m_aRows = aNewRows;
             endResetModel();
             return;
         }
 
         beginInsertRows(QModelIndex(), static_cast<int>(nIndex), static_cast<int>(nIndex));
-        m_lRows.insert(nIndex, oNew);
+        m_aRows.insert(nIndex, oNew);
         endInsertRows();
     }
 
     // 3. Minutes and hurry move every tick. Delegates only redraw what
     //    actually changed, and RollingText only animates a new text.
-    if (!m_lRows.isEmpty())
+    if (!m_aRows.isEmpty())
     {
-        emit dataChanged(index(0), index(static_cast<int>(m_lRows.size() - 1)));
+        emit dataChanged(index(0), index(static_cast<int>(m_aRows.size() - 1)));
     }
 }
 
 int CDepartureModel::rowCount(const QModelIndex& oParent) const
 {
-    return oParent.isValid() ? 0 : static_cast<int>(m_lRows.size());
+    return oParent.isValid() ? 0 : static_cast<int>(m_aRows.size());
 }
 
 QVariant CDepartureModel::data(const QModelIndex& oIndex, int nRole) const
 {
-    if (!oIndex.isValid() || oIndex.row() >= m_lRows.size())
+    if (!oIndex.isValid() || oIndex.row() >= m_aRows.size())
     {
         return QVariant();
     }
-    const SRow& oRow = m_lRows.at(oIndex.row());
+    const SRow& oRow = m_aRows.at(oIndex.row());
     const SDeparture& oDeparture = oRow.oDeparture;
 
     switch (nRole)

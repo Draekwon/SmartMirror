@@ -107,7 +107,7 @@ public:
     bool awake() const;
     QString modeLabel() const { return m_sModeLabel; }
 
-    QVariantList health() const { return m_oStatus.lHealth; }
+    QVariantList health() const { return m_oStatus.aHealth; }
     int transitAgeSeconds() const { return m_oStatus.nTransitAgeSeconds; }
     bool transitStale() const { return m_oStatus.bTransitStale; }
     int transitState() const { return m_oStatus.nTransitState; }
@@ -161,7 +161,7 @@ private:
     // "changed".
     struct SStatusView
     {
-        QVariantList lHealth;
+        QVariantList aHealth;
         int nTransitAgeSeconds = -1;
         bool bTransitStale = false;
         int nTransitState = 0;

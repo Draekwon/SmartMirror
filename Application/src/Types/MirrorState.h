@@ -75,17 +75,17 @@ public:
     SFreshness GetTransitFreshness(const QString& sStopKey) const;
 
     //! From config: replaces the list of stops. Departures and freshness of
-    //! stops whose key stays are kept; the departures in lStops are ignored.
-    void SetTransitStops(const QList<STransitStop>& lStops);
+    //! stops whose key stays are kept; the departures in aStops are ignored.
+    void SetTransitStops(const QList<STransitStop>& aStops);
     //! Replaces one stop's departures. Ignored, with a warning, for a key that
     //! isn't configured.
-    void SetDepartures(const QString& sStopKey, const QList<SDeparture>& lDepartures);
+    void SetDepartures(const QString& sStopKey, const QList<SDeparture>& aDepartures);
     void SetDeparturesError(const QString& sStopKey, const QString& sMessage);
 
     // --- warnings, one list per source ------------------------------------------
     QList<SWarning> GetWarnings(EWarningSource eSource) const;
     SFreshness GetWarningsFreshness(EWarningSource eSource) const;
-    void SetWarnings(EWarningSource eSource, const QList<SWarning>& lWarnings);
+    void SetWarnings(EWarningSource eSource, const QList<SWarning>& aWarnings);
     void SetWarningsError(EWarningSource eSource, const QString& sMessage);
 
 signals:
@@ -102,7 +102,7 @@ private:
     static void MarkSuccess(SFreshness& oFreshness);
     static void MarkError(SFreshness& oFreshness, const QString& sMessage);
 
-    //! Index into m_lTransitStops, or -1.
+    //! Index into m_aTransitStops, or -1.
     int FindStop(const QString& sStopKey) const;
 
 private:
@@ -119,7 +119,7 @@ private:
     std::optional<SWeather> m_oWeather;
     SFreshness m_oWeatherFreshness;
 
-    QList<STransitStop> m_lTransitStops;
+    QList<STransitStop> m_aTransitStops;
     QMap<QString, SFreshness> m_mTransitFreshness;      //!< by stop key
 
     QMap<EWarningSource, QList<SWarning>> m_mWarnings;

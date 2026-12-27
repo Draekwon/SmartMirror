@@ -7,29 +7,29 @@ CForecastModel::CForecastModel(QObject* parent)
 {
 }
 
-void CForecastModel::SetRows(const QList<SRow>& lRows)
+void CForecastModel::SetRows(const QList<SRow>& aRows)
 {
-    if (lRows == m_lRows)
+    if (aRows == m_aRows)
     {
         return;
     }
     beginResetModel();
-    m_lRows = lRows;
+    m_aRows = aRows;
     endResetModel();
 }
 
 int CForecastModel::rowCount(const QModelIndex& oParent) const
 {
-    return oParent.isValid() ? 0 : static_cast<int>(m_lRows.size());
+    return oParent.isValid() ? 0 : static_cast<int>(m_aRows.size());
 }
 
 QVariant CForecastModel::data(const QModelIndex& oIndex, int nRole) const
 {
-    if (!oIndex.isValid() || oIndex.row() >= m_lRows.size())
+    if (!oIndex.isValid() || oIndex.row() >= m_aRows.size())
     {
         return QVariant();
     }
-    const SRow& oRow = m_lRows.at(oIndex.row());
+    const SRow& oRow = m_aRows.at(oIndex.row());
 
     switch (nRole)
     {

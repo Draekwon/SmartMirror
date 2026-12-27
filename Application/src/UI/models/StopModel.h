@@ -61,5 +61,5 @@ public:
     QHash<int, QByteArray> roleNames() const override;
 
 private:
-    QList<SRow> m_lRows;
+    QList<SRow> m_aRows;
 };
