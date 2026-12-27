@@ -3,15 +3,14 @@
 #include <QFile>
 #include <QJsonDocument>
 #include <QJsonObject>
+#include <QJsonArray>
 
 
 const QString SETTINGS_FILE_NAME = QStringLiteral("settings.json");
 
 const QString KEY_PRESENTATION_SETTINGS = QStringLiteral("presentation_settings");
 const QString KEY_LOCATION_SETTINGS = QStringLiteral("location_settings");
-
-const QString KEY_LOCATION_LATITUDE = QStringLiteral("location_latitude");
-const QString KEY_LOCATION_LONGITUDE = QStringLiteral("location_longitude");
+const QString KEY_TRANSIT_STOPS = QStringLiteral("transit_stops");
 
 
 CSettingsHandler::CSettingsHandler(QObject *parent) 
@@ -27,9 +26,14 @@ SPresentationSettings CSettingsHandler::GetPresentationSettings() const
     return m_oCurrentSettings;
 }
 
-CSettingsHandler::SLocation CSettingsHandler::GetLocationSettings() const 
+SettingTypes::SLocation CSettingsHandler::GetLocationSettings() const 
 {
-  return m_oCurrentLocation;
+    return m_oCurrentLocation;
+}
+
+QList<SettingTypes::STransitStop> CSettingsHandler::GetTransitStops() const 
+{
+    return m_aCurrentTransitStops;
 }
 
 void CSettingsHandler::LoadSettings() 
@@ -43,13 +47,17 @@ void CSettingsHandler::LoadSettings()
         qInfo() << "Creating a default settings file.";
         
         m_oCurrentSettings = SPresentationSettings(); // Reset to default settings
-        m_oCurrentLocation = SLocation(); // Reset to default location
+        m_oCurrentLocation = SettingTypes::SLocation(); // Reset to default location
+        m_aCurrentTransitStops.clear(); // Reset to default transit stops
+        m_aCurrentTransitStops.append(SettingTypes::STransitStop()); // Add a default transit stop
 
         const auto oPresentationSettings = m_oCurrentSettings.ToJson();
         const auto oLocationSettings = m_oCurrentLocation.ToJson();
+        const QJsonArray oTransitStopsJsonArray = {m_aCurrentTransitStops.first().ToJson()}; // Add the default transit stop to the JSON array
         QJsonObject oJson;
         oJson.insert(KEY_PRESENTATION_SETTINGS, oPresentationSettings);
         oJson.insert(KEY_LOCATION_SETTINGS, oLocationSettings);
+        oJson.insert(KEY_TRANSIT_STOPS, oTransitStopsJsonArray);
         QJsonDocument oJsonDoc(oJson);
         if (!oSettingsFile.open(QIODevice::WriteOnly))
         {
@@ -79,9 +87,14 @@ void CSettingsHandler::LoadSettings()
 
     const auto oPresentationSettingsJson = oJsonDoc.object().value(KEY_PRESENTATION_SETTINGS).toObject();
     const auto oLocationSettingsJson = oJsonDoc.object().value(KEY_LOCATION_SETTINGS).toObject();
-
+    const auto oTransitStopsJsonArray = oJsonDoc.object().value(KEY_TRANSIT_STOPS).toArray();
     m_oCurrentSettings = SPresentationSettings::FromJson(oPresentationSettingsJson);
-    m_oCurrentLocation = SLocation::FromJson(oLocationSettingsJson);
+    m_oCurrentLocation = SettingTypes::SLocation::FromJson(oLocationSettingsJson);
+    m_aCurrentTransitStops.clear();
+    for (const auto& oTransitStopJson : oTransitStopsJsonArray)
+    {
+        m_aCurrentTransitStops.append(SettingTypes::STransitStop::FromJson(oTransitStopJson.toObject()));
+    }
 
     qInfo() << "Loaded settings from file:" << m_sSettingsFilePath;
     return; 
@@ -104,6 +117,7 @@ void CSettingsHandler::OnSettingsFileChanged(const QString& sPath)
 
     const auto oOldSettings = m_oCurrentSettings;
     const auto oOldLocation = m_oCurrentLocation;
+    const auto aOldTransitStops = m_aCurrentTransitStops;
     LoadSettings();
     if (oOldSettings != m_oCurrentSettings)
     {
@@ -112,6 +126,10 @@ void CSettingsHandler::OnSettingsFileChanged(const QString& sPath)
     if (oOldLocation != m_oCurrentLocation)
     {
         emit LocationSettingsChanged(m_oCurrentLocation);
+    }
+    if (aOldTransitStops != m_aCurrentTransitStops)
+    {
+        emit TransitSettingsChanged(m_aCurrentTransitStops);
     }
 }
 
@@ -124,22 +142,3 @@ void CSettingsHandler::WatchSettingsFile()
         this, &CSettingsHandler::OnSettingsFileChanged);
 }
 
-QJsonObject CSettingsHandler::SLocation::ToJson() const 
-{ 
-    QJsonObject oJson;
-
-    oJson.insert(KEY_LOCATION_LATITUDE, fLatitude);
-    oJson.insert(KEY_LOCATION_LONGITUDE, fLongitude);
-
-    return oJson; 
-}
-
-CSettingsHandler::SLocation CSettingsHandler::SLocation::FromJson(const QJsonObject &oJson) 
-{
-    SLocation oLocation;
-
-    oLocation.fLatitude = oJson.value(KEY_LOCATION_LATITUDE).toDouble(oLocation.fLatitude);
-    oLocation.fLongitude = oJson.value(KEY_LOCATION_LONGITUDE).toDouble(oLocation.fLongitude);
-    
-    return oLocation;
-}

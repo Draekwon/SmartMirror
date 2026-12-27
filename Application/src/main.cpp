@@ -11,11 +11,13 @@
 int main(int argc, char* argv[])
 {
     QGuiApplication oApp(argc, argv);
-    oApp.setApplicationName(QStringLiteral("smartmirror"));
+    oApp.setApplicationName(QStringLiteral("SmartMirror"));
+    oApp.setApplicationVersion(QStringLiteral(SMARTMIRROR_VERSION));
 
     QCommandLineParser oParser;
     oParser.setApplicationDescription(QStringLiteral("SmartMirror"));
     oParser.addHelpOption();
+    oParser.addVersionOption();
 
     const QCommandLineOption oRotateOption(QStringLiteral("rotate"),
         QStringLiteral("Rotate the portrait canvas: auto, 0, 90, 180, 270. 'auto' is 270 "

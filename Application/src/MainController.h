@@ -7,6 +7,7 @@
 #include "UiController.h"
 #include "ClimateController.h"
 #include "WeatherController.h"
+#include "TransitController.h"
 #include "SettingsHandler.h"
 
 
@@ -21,10 +22,12 @@ private:
 // setup methods
     void SetupClimateSensor();
     void SetupWeatherFetching();
+    void SetupTransitFetching();
 
 private slots:
 
     void OnSettingsChanged(const SPresentationSettings& oNewSettings);
+    void OnTransitSettingsChanged(const QList<SettingTypes::STransitStop>& aNewTransitStops);
 
     // climate sensor slots
     void OnClimateTimerTimeout();
@@ -35,6 +38,16 @@ private slots:
     void OnWeatherUpdateTimerTimeout();
     void OnNewWeatherDataReceived(const CWeatherController::SWeatherData& oWeather);
     void OnWeatherErrorOccurred(const QString& sErrorMessage);
+
+    // transit slots
+    void OnTransitUpdateTimerTimeout();
+    void OnNewDepartures(const QString& sStopKey, const QList<CTransitController::SDeparture>& aDepartures);
+    void OnTransitErrorOccurred(const QString& sStopKey, const QString& sErrorMessage);
+
+private: 
+// helper
+    //! maps from CTransitController::EProduct (library type) to ETransitProduct defined in MirrorTypes.h
+    static ETransitProduct MapTransitProduct(CTransitController::EProduct eProduct);
 
 public:
 // functions for testing, not used in the app itself
@@ -48,8 +61,10 @@ private:
 
     CClimateController m_oClimateController;
     CWeatherController m_oWeatherController;
+    CTransitController m_oTransitController;
 
     QTimer m_oClimateMeasurementTimer;
     QTimer m_oWeatherUpdateTimer;
+    QTimer m_oTransitUpdateTimer;
 
 };

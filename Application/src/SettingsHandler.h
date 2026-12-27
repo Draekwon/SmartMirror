@@ -3,6 +3,7 @@
 #include <QObject>
 #include <QFileSystemWatcher>
 #include "MirrorTypes.h"
+#include "SettingTypes.h"
 
 
 class CSettingsHandler : public QObject 
@@ -10,29 +11,17 @@ class CSettingsHandler : public QObject
     Q_OBJECT
 
     public:
-
-    struct SLocation
-    {
-        // default location is Berlin, Germany
-        double fLatitude = 52.52;
-        double fLongitude = 13.40;
-
-        QJsonObject ToJson() const;
-        static SLocation FromJson(const QJsonObject& oJson);
-
-        bool operator==(const SLocation& oOther) const = default;
-    };
-
-    public:
         explicit CSettingsHandler(QObject *parent = nullptr);
 
         SPresentationSettings GetPresentationSettings() const;
-        SLocation GetLocationSettings() const;
+        SettingTypes::SLocation GetLocationSettings() const;
+        QList<SettingTypes::STransitStop> GetTransitStops() const;
 
     signals:
         //! Emitted when the settings file changes and new settings are loaded.
         void PresentationSettingsChanged(const SPresentationSettings& oNewSettings);
-        void LocationSettingsChanged(const SLocation& oNewLocation);
+        void LocationSettingsChanged(const SettingTypes::SLocation& oNewLocation);
+        void TransitSettingsChanged(const QList<SettingTypes::STransitStop>& oNewTransitStops);
 
     private slots:
         void OnSettingsFileChanged(const QString& sPath);
@@ -48,6 +37,7 @@ class CSettingsHandler : public QObject
         QFileSystemWatcher m_oFileWatcher;
 
         SPresentationSettings m_oCurrentSettings;
-        SLocation m_oCurrentLocation;
+        SettingTypes::SLocation m_oCurrentLocation;
+        QList<SettingTypes::STransitStop> m_aCurrentTransitStops;
 
 };

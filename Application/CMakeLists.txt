@@ -18,6 +18,8 @@ qt_add_executable(smartmirror
     src/SettingsHandler.h
     src/SettingsHandler.cpp
     src/Types/MirrorTypes.cpp
+    src/Types/SettingTypes.h
+    src/Types/SettingTypes.cpp
 )
 
 # ---------------------------------------------------------------------------
@@ -123,6 +125,8 @@ target_link_libraries(smartmirror PRIVATE
 )
 
 target_compile_options(smartmirror PRIVATE -Wall -Wextra)
+
+target_compile_definitions(smartmirror PRIVATE SMARTMIRROR_VERSION="${PROJECT_VERSION}")
 
 # For pi-build.sh: "cmake --install <build> --prefix <folder>" puts the binary
 # straight into <folder>, no bin/, so settings.json (created next to the
