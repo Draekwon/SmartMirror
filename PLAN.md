@@ -10,7 +10,7 @@ The same data is also served to a **Flutter web app** (`web_monitor/`), so the m
 
 **State (2026-11-03):** Spikes S1 + S2 passed (EGLFS decided, §3a). `ClimateSensorLib` is done and exercised by `spikes/s3-climate-sensor/`, pending a run on wired hardware. Everything else is still to build.
 
-**State (2026-11-14):** The QML UI exists in `Application/src/UI/` (written by Claude, `TODO.md` item 3), with every §2 zone, the wake reveal / sleep fade behind the `awake` gate, countdown ticks and the departure roll-off. Checked on the desktop only, not on the Pi or behind the film.
+**State (2026-11-14):** The QML UI exists in `Application/src/UI/` (written by Claude), with every §2 zone, the wake reveal / sleep fade behind the `awake` gate, countdown ticks and the departure roll-off. Checked on the desktop only, not on the Pi or behind the film.
 
 **State (2026-11-14, later):** `MirrorTypes` and `MirrorState` exist in `Application/src/Types/` (written by Claude at Sven's request, the first part of item 2; part of the app, not libraries), and the UI reads them through C++ adapters; `PreviewData.qml` is gone. **No dummy data** (Sven, 2026-11-14): an area with no data shows nothing, and every area can show an error instead of its data or next to it. Only the climate sensor feeds `MirrorState` so far, so on the desktop the screen shows the clock and a climate error, and nothing else.
 
@@ -431,7 +431,7 @@ Today it holds `SPresentationSettings` and nothing else:
   // rotate: 90 or 270 — depends which way the panel is physically turned.
   // 270 was correct on the test monitor; confirm once the Xyvolve is mounted.
   "display": { "rotate": 270, "wakeSeconds": 90, "nightMode": { "from": "00:30", "to": "06:00" } },
-  // Which consumers run. ui: false never starts the QML engine (headless, web only).
+  // Only matters once there is a web API (stretch goal). ui: false never starts the QML engine (headless, web only).
   // Port and bind address are placeholders until the web transport is chosen.
   "consumers": { "ui": true, "web": { "enabled": true, "port": 8080, "bind": "0.0.0.0" } },
   "location": { "lat": 52.52, "lon": 13.40, "dwdWarncellId": "..." },
@@ -529,7 +529,7 @@ S1 and S2 are answered (2026-09-12), which is what settled the graphics-platform
 
 Two notes on sequencing the motion work: build the `awake` gate *before* the first animation, so the discipline is structural from the start rather than retrofitted; and do the wake reveal on the device early, since it's the animation you'll see every visit and the one most sensitive to the Pi 4's slower startup.
 
-**M7 — Web consumer (stretch goal, 2026-11-14).** After the main functionality. First the apt check from Open items, which decides the transport. Then the web API — a `WebApiLib` library or code inside the app, open (Open items) — (full snapshot on connect, then changes; JSON converters), the Flutter app in `web_monitor/` against it, `consumers` config wired so the UI and the web side can each be switched off, and the systemd unit keeping it reachable at home / over VPN. It depends only on `MirrorState`, so it can be pulled forward to any point after M1 — `TODO.md` does, putting it before the remaining providers. Providers added later then show up in the web app with no web-side changes beyond converters and Flutter presentation.
+**M7 — Web consumer (stretch goal, 2026-11-14).** After the main functionality. First the apt check from Open items, which decides the transport. Then the web API — a `WebApiLib` library or code inside the app, open (Open items) — (full snapshot on connect, then changes; JSON converters), the Flutter app in `web_monitor/` against it, `consumers` config wired so the UI and the web side can each be switched off, and the systemd unit keeping it reachable at home / over VPN. It depends only on `MirrorState`. The providers come first (`TODO.md`). Providers added later then show up in the web app with no web-side changes beyond converters and Flutter presentation.
 
 **M8 — Calendar (optional).** `CalendarLib` once a source is chosen. By this point it should be a pure plug-in: a new provider, a new `MirrorTypes` struct, and a zone in each consumer.
 
@@ -551,7 +551,7 @@ Two notes on sequencing the motion work: build the `awake` gate *before* the fir
 10. **Rate limit 100 req/min.** 4 stops every 45 s ≈ 5/min, fine — but add jitter and never retry-storm on failure. Answers can be slow: 1–7 s from the VBB instance, and about 10 s plus one 503 from the BVG one (2026-12-23), so use a timeout of about 15 s.
     Response details seen the same day: `results` is not a hard limit (asked for 4, got up to 9), so truncate in the provider. There is no line filter, so filter lines in the provider too; `direction` takes a stop ID, not a headsign. Only `remarks` with `type: "warning"` are disruptions, most are `hint`s. Every affected departure repeats the warning, so deduplicate by `id`. Its `text` can contain HTML links, which must be stripped, and `validUntil` gives the end time.
 11. **DST.** Berlin flips 25 Oct 2026. Test the destination rules and countdowns across the transition.
-12. **`precipitation_probability`** is on the general `/v1/forecast` endpoint but documented as ensemble-derived on the DWD-specific one — verify it returns values before designing the forecast strip around it.
+12. ~~**`precipitation_probability`** might return no values.~~ Checked 2026-12-27: `/v1/forecast` returned one for each of the 48 hours for Berlin.
 13. **Don't let the departure board reflow while you're reading it.** This is a legibility rule, not a performance one — animate departures rolling *within* a stable board, but never let the board itself move. The fixed-height warnings region (§2) is what makes this easy to honour.
 14. **An animation left running while the display is asleep is pure waste.** Gate every animator on one `awake` property (§3) rather than trusting yourself to remember.
 15. **The web API has no authentication planned.** Fine on the home LAN and over VPN; **never port-forward it to the internet** — it would publish when you're home (presence) and your daily routes (transit modes).
@@ -596,7 +596,7 @@ Two notes on sequencing the motion work: build the `awake` gate *before* the fir
 - **Does a connected web client keep the mirror "awake"?** If not, data seen in the web app is up to ~5 min old while nobody is in front of the mirror (sleep back-off). Options: count web clients as presence for *polling* only (panel stays dark), or accept the staleness and let the freshness badge say so.
 - **Does the web app ever write?** Currently assumed read-only. Editing config from the browser would need authentication first (Risk 15).
 - **Where the web consumer lives — stretch goal, not urgent.** Sven, 2026-11-14: main functionality first. `WebApiLib` was planned as a library reading `MirrorState`; with `MirrorState` inside the app a library can't. Sven's leaning: the app itself hosts the API *and* serves the built Flutter app (one process, one port), i.e. web code inside the app next to the UI, owned and started by `CMainController` like `CUiController`. The alternative is a library that knows nothing of `MirrorState` and is fed by `CMainController` through its own types. He may also revisit where `MirrorTypes` / `MirrorState` live. Decide when the web work starts.
-- **`--mock` / `MockFeeder` versus "no dummy data".** The `--mock` of §4 (fixture snapshots written into `MirrorState`, for layout work on the desktop) isn't built: Sven ruled out dummy data on screen (2026-11-14). Recorded API responses replayed through the real providers would be real data, just old; decide whether that counts. Without either, the weather and transit zones can only be checked once their providers exist.
+- **`--mock` / `MockFeeder` versus "no dummy data".** Nice to have, not planned for now (Sven, 2026-12-27). The `--mock` of §4 (fixture snapshots written into `MirrorState`, for layout work on the desktop) isn't built: Sven ruled out dummy data on screen (2026-11-14). Recorded API responses replayed through the real providers would be real data, just old; decide whether that counts. Without either, the weather and transit zones can only be checked once their providers exist.
 - **Next Best rule.** The UI picks the visible departure you can catch without hurrying that has you leave soonest (§4, "The UI inside the app"). Claude's choice, not yet confirmed; a per-mode preferred line would be the alternative.
 - **Calendar source** (CalDAV, Google, ICS URL…) — not chosen; decides `CalendarLib`'s transport.
 - **DWD Warncell ID** for your Landkreis must be looked up once and put in config.

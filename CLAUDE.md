@@ -59,7 +59,7 @@ bug turns up on the hardware.
 there (a new provider, the UI, MirrorState), describe what to add and why, and
 let him integrate it.
 
-**The UI in `Application/src/UI/` is Claude's** (`TODO.md` item 3, built
+**The UI in `Application/src/UI/` is Claude's** (built
 2026-11-14). Claude also wrote `src/Types/` at Sven's request; it is part of the
 app. The UI reads `MirrorState` through C++ adapters (`CMirrorAdapter` and the
 models next to it, `PLAN.md` §4, "How the UI gets its data").
