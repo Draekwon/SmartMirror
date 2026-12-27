@@ -5,16 +5,21 @@
 
 
 const QString I2C_DEVICE_PATH = QStringLiteral("/dev/i2c-1");
-constexpr int CLIMATE_MEASUREMENT_INTERVAL_MS = 1000 * 60 * 5;
+constexpr int CLIMATE_MEASUREMENT_INTERVAL_MS = 1000 * 60 * 1; // 1 minute
 
 
 CMainController::CMainController(const CUiController::SOptions& oUiOptions, QObject *parent)
     : QObject(parent)
+    , m_oSettingsHandler(this)
     , m_oMirrorState(this)
     , m_oUiController(m_oMirrorState, this)
     , m_oClimateController(this)
     , m_oClimateMeasurementTimer(this)
 {
+    connect(&m_oSettingsHandler, &CSettingsHandler::SettingsChanged, 
+        this, &CMainController::OnSettingsChanged);
+    OnSettingsChanged(m_oSettingsHandler.GetSettings());
+
     if (RunningOnRaspberryPi())
     {
         SetupClimateSensor();
@@ -56,9 +61,14 @@ void CMainController::SetupClimateSensor()
     }
 }
 
+void CMainController::OnSettingsChanged(const SPresentationSettings &oNewSettings) 
+{
+    m_oMirrorState.SetSettings(oNewSettings);
+}
+
 void CMainController::OnClimateTimerTimeout() 
 {
-    m_oClimateController.StartSingleMeasurement();
+  m_oClimateController.StartSingleMeasurement();
 }
 
 void CMainController::OnNewClimateMeasurement(double fTemperature, double fHumidity) 

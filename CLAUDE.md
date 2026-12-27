@@ -28,7 +28,11 @@ controls everything**: it owns the `CMirrorState`, the providers and their
 timers, config, sleep/wake, and it creates, starts and connects the UI.
 `main.cpp` only creates the application and `CMainController`. Inside the app:
 
-- `src/Types/`: `MirrorTypes.h` (plain structs) and `MirrorState.h/.cpp` (latest
+- `src/SettingsHandler.h/.cpp` (Sven's): reads `settings.json`, which sits **next
+  to the executable** (Sven, 2026-12-27; not `/etc`, not `~/.config`), reloads it
+  live, and hands the result to `CMainController`. `PLAN.md` §4, "Settings".
+- `src/Types/`: `MirrorTypes.h` (plain structs; `MirrorTypes.cpp` converts the
+  settings to and from JSON) and `MirrorState.h/.cpp` (latest
   snapshot + freshness per domain). Helper data structures of the app, not
   libraries (Sven, 2026-11-14). `CMainController` converts provider results
   into these and writes `MirrorState`.
@@ -43,7 +47,7 @@ timers, config, sleep/wake, and it creates, starts and connects the UI.
   build. Not decided (`PLAN.md` Open items).
 
 When reviewing or suggesting code, hold to the rules in `PLAN.md` §4: providers
-never depend on the app, libraries never read the config file, consumers only
+never depend on the app, libraries never read the settings file, consumers only
 read `MirrorState` / `MirrorTypes`. For the UI that last rule is a convention the
 linker can't check: nothing under `Application/src/UI/` includes a provider
 header, or any app class other than `MirrorState` / `MirrorTypes`.
@@ -83,7 +87,7 @@ don't hand over finished code unless asked.
 | Case | Acrylic layer case (open sandwich, GPIO exposed) + 4-piece adhesive heatsink set |
 | Video | Official micro-HDMI (D) → HDMI (A socket) adapter cable, 23.5 cm |
 | Climate sensor | Seeed **Grove SHT31** — I²C, ±0.3 °C / ±2 % RH |
-| Presence sensor | Seeed **Grove PIR** (BISS0001) — digital, 3–5 V |
+| Presence sensor | Seeed **Grove PIR** (BISS0001) — digital, 3–5 V. **Not available at the moment:** used in another project. Sven will buy a new Grove one later; presence and sleep are postponed until then (2026-12-27) |
 | Sensor cabling | Grove adapter cable, 4-pin Dupont female → Grove male, pack of 5 |
 | Display | **Xyvolve PM1561**, 15.6" 1920×1080 IPS matte, claimed 350 cd/m², includes EU PSU. Ordered, not yet delivered |
 | Frame | IKEA SANNAHED 50×50 (6 cm deep, €18.99) — not yet purchased |
@@ -98,8 +102,9 @@ don't hand over finished code unless asked.
   replacement later if the PIR's stillness blindness becomes annoying.
 - **DHT22** — same price bracket as SHT31 but uses a bit-banged single-wire
   protocol that's unreliable under non-realtime Linux. Don't suggest it.
-- **Cross-compilation toolchain** — decided against for now; build natively on
-  the Pi. Only revisit if on-device build times become the actual bottleneck.
+- **Cross-compilation toolchain** (cross-compiler + sysroot) — not needed. Builds
+  for the Pi run on the desktop in an emulated arm64 container instead, see
+  "Building for the Pi" (changed 2026-12-27; before that: build natively on the Pi).
 
 ---
 
@@ -244,13 +249,53 @@ against Seeed's documentation.
 - Debugger is **GDB** (`gdb`), not bundled by Qt on Linux.
 - Flutter for `web_monitor/` — toolchain setup not documented yet.
 
-A Debian Trixie distrobox was considered for version parity but judged
-unnecessary once a matching Qt 6.8 was available on the host. It would only earn
-its place for cross-compilation, since `crossbuild-essential-arm64` is a Debian
-package.
+Desktop builds need no distrobox: a matching Qt 6.8 is installed on the host. Only
+the build for the Pi uses one, see the next section.
 
 **Do not share a build directory between host and container** — CMake bakes
 absolute compiler paths into `CMakeCache.txt`.
+
+### Building for the Pi (decided 2026-12-27, not set up yet)
+
+Sven builds for the Pi **on the desktop** and copies a `.tar.gz` over. Don't design
+this from scratch: his MitoApp already does it, and it works. Model:
+`~/Development/MitoApp/pi-build.sh`, explained in that repo's `README.md`,
+"Raspberry Pi".
+
+How it works there:
+
+- The build runs in the distrobox **`pi-build`**: Debian Trixie **arm64**, run
+  through `qemu-user-static`. This is emulation, not cross-compiling: the compiler
+  itself is an ARM program, the same GCC and Qt 6.8.2 packages as on the Pi. No
+  sysroot, no toolchain file. The box exists already (checked 2026-12-27) and can
+  be shared by both projects.
+- `sudo` doesn't work in that box, so packages are installed from outside with
+  `podman exec --user root pi-build apt-get install …`.
+- The script calls itself inside the box, sets a clean `PATH` (the desktop's has
+  x86 tools), and uses one job per 1 GB of free memory.
+- `cmake --install … --strip` fills a staging folder, which is then packed. Qt is
+  not in the archive; it comes from apt on the Pi.
+- It is several times slower than a native build. Mito's README says about 20
+  minutes for a full build on this desktop; incremental builds are much shorter.
+
+What SmartMirror needs differently:
+
+- **An `install()` rule.** `Application/CMakeLists.txt` has none yet. QML, fonts
+  and the provider libraries are compiled into the binary, so the binary is all
+  there is to install.
+- **Its own build directory** and its own packages: `qt6-base-private-dev` (display
+  power, once `DisplayPowerLib` exists) and later `libsystemd-dev`; none of Mito's
+  multimedia, keychain or on-screen keyboard packages.
+- **EGLFS, not labwc.** Mito runs under a Wayland compositor and restarts itself
+  with a shell loop. The mirror needs a start script with the display setup from
+  `Application/run.sh` (DRM node, hidden cursor, `ALWAYS_SET_MODE`), started by
+  systemd. `run.sh` itself can't start a deployed copy: it expects the repo and
+  its build directory.
+- **`settings.json` lives next to the executable.** Mito keeps its data in
+  `~/.local/share`, so it can swap the whole app folder on an update. Here a
+  deploy must **unpack over the existing folder** and the archive must **never
+  contain a `settings.json`**, or the Pi's settings are lost. The folder must be
+  writable by the user the app runs as.
 
 ### Raspberry Pi
 
@@ -258,7 +303,8 @@ Raspberry Pi OS **Lite** (Trixie, Qt 6.8.2 from apt). Headless, SSH, zsh.
 Reachable as `ssh pi` via `~/.ssh/config` with `ForwardAgent yes`, so the Pi can
 `git pull` using the laptop's keys — no private key on the device.
 
-Installed:
+Installed (the toolchain and `-dev` packages are only needed for building on the
+Pi itself, which `Application/run.sh` still can):
 
 ```bash
 # toolchain

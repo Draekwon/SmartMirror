@@ -90,7 +90,7 @@ Item {
         id: rows
         y: Theme.stopHeaderHeight
         width: card.width
-        height: 2 * Theme.departureRowHeight
+        height: 2 * Theme.departureRowHeight    // 2: CDepartureModel::VISIBLE_ROWS
         clip: true
         interactive: false
         model: card.departures

@@ -47,7 +47,7 @@ void CDepartureModel::Update(const QList<SDeparture>& lDepartures,
         return oA.oReachability.oEffectiveWhen < oB.oReachability.oEffectiveWhen;
     });
 
-    const qsizetype nKeep = qMax(0, oSettings.nRowsPerStop) + 1;
+    constexpr qsizetype nKeep = VISIBLE_ROWS + 1;
     if (lNewRows.size() > nKeep)
     {
         lNewRows.resize(nKeep);

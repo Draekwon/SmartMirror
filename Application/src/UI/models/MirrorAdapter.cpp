@@ -263,7 +263,6 @@ void CMirrorAdapter::RefreshWeather()
 
 void CMirrorAdapter::RefreshTransit()
 {
-    const SPresentationSettings& oSettings = m_oMirrorState.GetSettings();
     m_oStopModel.Update(m_oMirrorState, m_oNow);
 
     STransitView oView;
@@ -280,7 +279,7 @@ void CMirrorAdapter::RefreshTransit()
         // without hurrying that has you leave soonest (PLAN.md §4, "The UI
         // inside the app"). Cancelled ones obviously don't count.
         const QList<CDepartureModel::SRow>& lRows = oStop.pDepartures->GetRows();
-        const qsizetype nVisible = qMin<qsizetype>(lRows.size(), oSettings.nRowsPerStop);
+        const qsizetype nVisible = qMin<qsizetype>(lRows.size(), CDepartureModel::VISIBLE_ROWS);
         for (qsizetype nIndex = 0; nIndex < nVisible; ++nIndex)
         {
             const CDepartureModel::SRow& oRow = lRows.at(nIndex);

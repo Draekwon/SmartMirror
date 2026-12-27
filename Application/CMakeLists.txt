@@ -15,6 +15,9 @@ qt_add_executable(smartmirror
     src/Types/MirrorTypes.h
     src/Types/MirrorState.h
     src/Types/MirrorState.cpp
+    src/SettingsHandler.h
+    src/SettingsHandler.cpp
+    src/Types/MirrorTypes.cpp
 )
 
 # ---------------------------------------------------------------------------

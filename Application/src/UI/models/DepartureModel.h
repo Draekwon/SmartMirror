@@ -10,7 +10,7 @@
 
 /*!
     \brief One stop's departures as the board shows them: sorted, unreachable
-           ones dropped, at most nRowsPerStop + 1 rows (one spare below the
+           ones dropped, at most VISIBLE_ROWS + 1 rows (one spare below the
            visible ones, so the next departure has something to slide up from).
 
     The point of this class is *how* it changes: Update() works out which rows
@@ -28,6 +28,10 @@ class CDepartureModel final : public QAbstractListModel
     Q_OBJECT
 
 public:
+    //! Rows a stop card shows. Fixed by the layout, not a setting: StopCard.qml
+    //! has the height for exactly this many.
+    static constexpr int VISIBLE_ROWS = 2;
+
     enum ERole
     {
         eLineRole = Qt::UserRole + 1,

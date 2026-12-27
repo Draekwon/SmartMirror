@@ -9,8 +9,12 @@
      written into it by `CMainController` (2026-11-14).
    - [x] `CMainController` owns `CMirrorState` and `CUiController` and starts
      the UI; climate timer no longer spins on a failed connect (2026-11-14).
-   - [ ] config.json → `SPresentationSettings`, stops, poll intervals;
-     presence / sleep state machine.
+   - [x] `settings.json` next to the executable → `SPresentationSettings`, with
+     live reload: `CSettingsHandler` (2026-12-27).
+   - [ ] More settings, each together with the feature that reads it:
+     coordinates (weather), stops (transit), poll intervals, sensor address.
+   - [ ] Presence / sleep state machine. **Postponed** until there is a new PIR
+     sensor (2026-12-27).
    - [ ] `MockFeeder`: open, see `PLAN.md` Open items ("no dummy data").
 3. [ ] Have Claude implement the UI (in `Application/src/UI/`, against
    `MirrorState` only — it is part of the app, not a library, `PLAN.md` §4).
@@ -21,6 +25,8 @@
 4. [ ] Test it (only the climate display works so far). `Application/run.sh`
    builds and runs it on the Pi (eglfs, DRM node, hidden cursor, sensor probe)
    and on the desktop; not yet run on the Pi itself.
+   - [ ] Build for the Pi on the desktop and deploy a `.tar.gz`, modelled on
+     MitoApp's `pi-build.sh` (`CLAUDE.md`, "Building for the Pi").
    **5 and 6 are a stretch goal (2026-11-14): main functionality first, so
    item 8 comes before them.**
 5. [ ] Implement the Flutter web app. First check the web transport on the Pi
@@ -32,6 +38,6 @@
    (or via VPN; never port-forwarded, since the API has no auth). The mirror
    itself needs the service too (start at boot, restart on crash), so that
    part isn't a stretch goal.
-8. [ ] Implement data providers for the other features: motion sensor, weather,
-   public transport, calendar, … one library each under `libraries/`. By then
-   they should be easy to plug in.
+8. [ ] Implement data providers for the other features: weather, public
+   transport, calendar, … one library each under `libraries/`. By then
+   they should be easy to plug in. The motion sensor is postponed (item 2).

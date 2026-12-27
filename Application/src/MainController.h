@@ -6,6 +6,7 @@
 #include "MirrorState.h"
 #include "UiController.h"
 #include "ClimateController.h"
+#include "SettingsHandler.h"
 
 
 class CMainController : public QObject
@@ -21,6 +22,7 @@ private:
 
 private slots:
 
+    void OnSettingsChanged(const SPresentationSettings& oNewSettings);
     void OnClimateTimerTimeout();
     void OnNewClimateMeasurement(double fTemperature, double fHumidity);
     void OnClimateErrorOccurred(const QString& sErrorMessage);
@@ -34,6 +36,7 @@ public:
 
 private:
 
+    CSettingsHandler m_oSettingsHandler;
     CMirrorState m_oMirrorState;
     CUiController m_oUiController;
     CClimateController m_oClimateController;

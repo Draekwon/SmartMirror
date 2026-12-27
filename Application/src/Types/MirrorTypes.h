@@ -168,11 +168,10 @@ struct SWarning
 // --- what consumers need from config ------------------------------------------
 
 //! Numbers both consumers must agree on, so they live in MirrorState rather
-//! than in each consumer (PLAN.md §4). The app fills them from config.json;
-//! until then the defaults below apply.
+//! than in each consumer (PLAN.md §4). The app fills them from
+//! settings.json (CSettingsHandler); the defaults below apply for missing keys.
 struct SPresentationSettings
 {
-    int nRowsPerStop = 2;
     //! A departure with less slack than this, after walking, is "hurry".
     int nHurrySeconds = 120;
 
@@ -182,9 +181,13 @@ struct SPresentationSettings
     double fWindyGustKmh = 50.0;
 
     //! Data older than this counts as stale. Roughly three missed polls.
-    int nClimateStaleSeconds = 15 * 60;         // polled every 5 min
+    int nClimateStaleSeconds = 5 * 60;         // polled every min
     int nPiHealthStaleSeconds = 60;             // every 15 s
     int nWeatherStaleSeconds = 45 * 60;         // every 15 min
     int nTransitStaleSeconds = 2 * 60;          // every 45 s
     int nWarningsStaleSeconds = 30 * 60;        // every 10 min
+
+    QJsonObject ToJson() const;
+    static SPresentationSettings FromJson(const QJsonObject& oJson);
+    bool operator==(const SPresentationSettings& oOther) const = default;
 };
