@@ -7,9 +7,10 @@ One library each under `libraries/`. Each brings its own settings along.
 1. [ ] Public transport (Transitous).
    - [x] `TransitLib` (by Claude, 2026-12-27).
    - [ ] Stops in `settings.json`, wiring in `CMainController`.
-   - [ ] Before regular use: make the repo public (default location in
-     `SettingsHandler.h` changed, old one out of the git history), open-source
-     licence, link to <https://transitous.org/sources/> in a README.
+   - [x] Licence (MIT) and README with a link to
+     <https://transitous.org/sources/>.
+   - [ ] Before regular use: make the repo public and use its URL as the contact
+     in the User-Agent.
 2. [ ] Weather warnings (DWD).
 3. [ ] Pi health (temperature, throttling).
 4. [ ] Calendar. Source not chosen yet.
@@ -19,6 +20,10 @@ One library each under `libraries/`. Each brings its own settings along.
 - [ ] Presence and sleep: waits for a new PIR sensor.
 - [ ] systemd service (start at boot, restart on crash), once the app is worth
   showing.
+- [ ] UI (Claude): a REALLY SMALL credit line at the bottom of the screen, e.g.
+  "Weather: Open-Meteo.com · Transit: Transitous". Open-Meteo's licence wants its
+  link wherever the data is shown. It only has to be there, so the size rules for
+  text behind the film don't apply.
 - [ ] Test what couldn't be tested yet: every UI area that has no data so far,
   the wake / sleep animation on the Pi, legibility behind the mirror film.
 
