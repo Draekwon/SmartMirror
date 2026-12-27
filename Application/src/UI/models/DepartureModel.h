@@ -13,6 +13,9 @@
            ones dropped, at most VISIBLE_ROWS + 1 rows (one spare below the
            visible ones, so the next departure has something to slide up from).
 
+    A stop with departures from exactly two platforms, such as an S-Bahn stop
+    with both directions, shows the next departure of each platform instead.
+
     The point of this class is *how* it changes: Update() works out which rows
     disappeared and which are new, and reports them with beginRemoveRows /
     beginInsertRows. That is what lets the ListView animate a departure out

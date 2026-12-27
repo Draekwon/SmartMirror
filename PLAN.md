@@ -24,7 +24,7 @@ Transit is capped at **2 departure rows per stop, total** — including both dir
 
 Three stops run one direction; the fourth runs both. That's **8 departure rows + 4 stop headers**, not 16 rows — comfortable on 1080×1920 even with mirror film eating ~60% of the light, and it leaves enough slack to spend on type size and a permanently reserved warnings area (see §2).
 
-The destination modes still do the heavy lifting: they decide *which* direction is the active one per stop, so the cap never has to discard something you wanted.
+The destination modes still do the heavy lifting: they decide *which* direction is the active one per stop, so the cap never has to discard something you wanted. (Modes aren't used for now, see "Destination modes".)
 
 ---
 
@@ -35,9 +35,9 @@ The destination modes still do the heavy lifting: they decide *which* direction 
 | Process model | **Single Qt process**, sensors behind interfaces on the event loop | The app must hold DRM master to control display power, so it must own the display anyway. A separate daemon doubles the IPC surface and buys nothing here. The web API runs in the same process as a second consumer. |
 | Code structure | **One static library per data source; everything else is the app.** `CMainController` controls everything; `MirrorTypes` / `MirrorState` (`src/Types/`) and the QML UI (`src/UI/`) are part of the executable (decided 2026-11-03; UI moved into the app and the types made part of it 2026-11-14, §4) | The linker enforces the provider boundaries: a provider library can't reach the app at all, so it delivers plain results and `CMainController` converts them. Consumers read one central state object, so adding a calendar provider touches no consumer. Inside the app the boundaries are conventions, not link lines (§4). |
 | Consumers | **QML UI** on the panel + **web API** for the Flutter app, each optional via config | A web-only setup never starts the QML engine. Transport for the web API (Qt HttpServer, Qt WebSockets) depends on what Trixie's apt ships — see Open items. |
-| Transit API | `https://v6.vbb.transport.rest` (switched from the BVG instance 2026-12-23) | Free, keyless, live delays, 100 req/min. Covers Berlin bus + U-Bahn + S-Bahn in one API. Same format and stop IDs as `v6.bvg.transport.rest`, but it delivers disruption warnings: for the same stop and time, VBB returned the M4 diversion and BVG returned no warnings (one sample). Community service without an uptime guarantee, so the base URL stays in config. Fallback: VBB's official API, access by email request. |
+| Transit API | [Transitous](https://transitous.org/api/), `https://api.transitous.org/api/v6/stoptimes` (Sven, 2026-12-27; before that `v6.vbb.transport.rest`) | Free, keyless, live delays, VBB's own stop IDs, about 0.15 s per reply. Replaced transport.rest because both its VBB and BVG instances answered every departure request with 503 that day, which GitHub issues report regularly; a transport.rest maintainer recommends Transitous for projects like this. Conditions: public code under an open-source licence, non-commercial, a User-Agent with app name, version and contact, and a visible link to <https://transitous.org/sources/> (README). |
 | Weather API | `https://api.open-meteo.com/v1/forecast` | Free, keyless, DWD ICON model for Germany, WMO weather codes, `current`/`hourly`/`daily` in one call. |
-| Warnings | DWD warnings feed + **transit `remarks` from the departure fetches** (VBB instance; the BVG one had none) | There is **no standalone disruption endpoint** on transport.rest v6. Remarks ride along on the departures responses you already make — zero extra requests, and pre-filtered to your lines, which is exactly what you want. |
+| Warnings | DWD warnings feed. Transit disruptions: **no source yet** | Transitous has a field for alerts (`alerts`), but none of about 250 departures at large Berlin stations carried one (2026-12-27), so `TransitLib` doesn't read it. transport.rest had them as `remarks`. |
 | Walk time | Static per-stop `walkSeconds` in config + per-departure reachability state machine | Zero API cost, no failure modes, accurate enough. |
 | Config | `settings.json` **next to the executable** (Sven, 2026-12-27), reloaded live via `QFileSystemWatcher`, created with defaults if missing | Display-only device; no on-screen input to build. The path doesn't depend on which user the service runs as, and a deploy that unpacks over the old folder keeps the file. Only the app reads it; libraries take plain parameters. |
 | Build for the Pi | **On the desktop**, in an emulated arm64 Debian Trixie container, deployed as a `.tar.gz` (Sven, 2026-12-27) | The setup already exists for Sven's MitoApp and is reused (`CLAUDE.md`, "Building for the Pi"). Same compiler and Qt packages as the Pi, no cross-toolchain or sysroot, and no heavy builds on 2 GB. |
@@ -56,6 +56,8 @@ Three modes, resolved from the wall clock by an ordered rule list; each mode map
 - `work` — weekdays, morning window
 - `friend` — weekends
 - `home` — the fallback outside any window: show the **inbound** directions (getting back)
+
+**Not used for now:** Sven named one fixed direction per stop, and both for the S-Bahn (2026-12-27), so the stops are configured without modes.
 
 The `home` fallback is what keeps the mirror useful at 19:00 on a Tuesday. One mode is active at a time, so only ~8 departure rows are ever candidates for display.
 
@@ -297,9 +299,8 @@ libraries/           # only providers and their transport; none of them sees the
   PiHealthLib/      PiHealthProvider (sysfs temp + throttle bitmask, 24 h ring buffer)
   WeatherLib/       CWeatherController — one Open-Meteo request, parsed. DONE
                                                                         → QtNetwork
-  TransitLib/       TransitProvider, StopWatch, DisruptionAggregator,
-                    DestinationResolver (pure; the app calls it and
-                    writes the active mode into MirrorState)            → NetLib
+  TransitLib/       CTransitController — next departures of one stop from
+                    Transitous, only the wanted platforms                → QtNetwork
   WarningsLib/      DwdWarningProvider                                  → NetLib
   (CalendarLib/)    later; source not chosen yet
   # actuator
@@ -385,8 +386,8 @@ Warning sources are the exception: a failed source becomes an entry of its own i
 Choices made in the UI that the plan didn't specify, open to change:
 
 - **Next Best rule:** of the visible rows, the departure you can catch *without hurrying* (slack ≥ the hurry threshold) that has you leave soonest. "Leave in N min" is that slack. If nothing qualifies, the bar says "Nothing to catch right now".
-- **Health / freshness states** are 0 ok · 1 stale · 2 failing (the most recent attempt failed), coloured text · amber · red everywhere. Stale means older than the domain's threshold in `SPresentationSettings` (about three missed polls). The Next Best bar adds an amber "6 MIN OLD" badge once transit is stale.
-- **Cancelled departures** stay on the board with "cancelled" in red instead of the countdown, and never count for Next Best.
+- **Health / freshness states** are 0 ok · 1 stale · 2 failing (the most recent attempt failed), coloured text · amber · red everywhere. Stale means older than the domain's threshold in `SPresentationSettings` (two or more missed polls). The Next Best bar adds an amber "6 MIN OLD" badge once transit is stale.
+- **Cancelled departures** stay on the board with "cancelled" in red instead of the countdown, and never count for Next Best. Exception: a stop with two platforms has one row per direction, so there the next departure that runs is shown instead.
 - **Weather icons** are simple line icons drawn with Qt Quick Shapes from the sketch's SVG paths. They are placeholders until the icon set is chosen behind the film (`designs/icons/README.md`).
 - **SoC escalation into the warnings region** is expected to arrive as a warning in the data (`SetWarnings(EWarningSource::eMirror, …)` from the app). The UI doesn't create warnings itself.
 
@@ -449,15 +450,13 @@ Today it holds two objects, `SPresentationSettings` and `CSettingsHandler::SLoca
     "climate": { "bus": "/dev/i2c-1", "address": "0x44", "pollSeconds": 60 }
   },
   "piHealth": { "pollSeconds": 15 },
-  "transit": {
-    "baseUrl": "https://v6.vbb.transport.rest", "pollSeconds": 45,
+  // One entry per stop card, in display order. A platform id is one platform or
+  // bus stop pole, i.e. one direction. Two platforms -> one row for each.
+  // The first platform id can double as the stop's sKey in MirrorState.
+  "transit_settings": {
     "stops": [{
-      "key": "bus_a", "stopId": "900000...", "label": "Hauptstr.",
-      "lines": ["M29"],                  // line whitelist — this is how the far
-      "walkSeconds": 150,                // U-Bahn is excluded at the S-Bahn stop
-      // 1 direction here → 2 departures of it.
-      // The one stop listing 2 directions for a mode → 1 departure each.
-      "directions": { "work": ["Roseneck"], "friend": ["Hermannplatz"], "home": ["Hermannplatz"] }
+      "label": "Alexanderplatz", "product": "subway", "walk_seconds": 300,
+      "platform_ids": ["de-VBB_de:11000:900100003::1"]
     }]
   },
   "destinations": {
@@ -470,13 +469,13 @@ Today it holds two objects, `SPresentationSettings` and `CSettingsHandler::SLoca
 }
 ```
 
-A stop card always shows 2 rows. That is fixed by the layout (`CDepartureModel::VISIBLE_ROWS`), not a setting. 2 divided by the number of active directions gives each direction's `results` — so a stop's row count is the same no matter which mode is active. Fetch `duration` generously (e.g. 30–45 min) and do the trimming in the consumer after reachability filtering, so a departure you can no longer catch is replaced rather than leaving a gap.
+A stop card always shows 2 rows. That is fixed by the layout (`CDepartureModel::VISIBLE_ROWS`), not a setting. If a stop's departures come from two platforms, the card shows the next one of each instead of the next two (`CDepartureModel::Update()`). `TransitLib` delivers at least an hour of departures, and the consumer trims them after reachability filtering, so a departure you can no longer catch is replaced rather than leaving a gap.
 
-The per-stop `lines` whitelist is what handles *"the S-Bahn stop also serves that U-Bahn line, but it's further so I'd never take it from there"* — whitelist `["S41","S42"]` there and the U-Bahn simply never appears.
+**Finding a platform id** (once, by hand): search the stop with `https://api.transitous.org/api/v1/geocode?text=<name>&type=STOP`, open `https://api.transitous.org/api/v6/stoptimes?stopId=<id>&n=20`, and take the `place.stopId` of a departure that goes the right way. Selecting by platform also does the job of a line whitelist: the U-Bahn at an S-Bahn stop has its own platforms. Weak spot: if a train or bus leaves from another platform during construction work, it's missing here.
 
 ### Data-flow rules
 
-- **Fetch and tick are separate.** Poll transit every 45 s; recompute countdowns **every second** from absolute `QDateTime`s against the local clock. Never decrement a stored counter.
+- **Fetch and tick are separate.** Poll transit every 60 s; recompute countdowns **every second** from absolute `QDateTime`s against the local clock. Never decrement a stored counter.
 - **UTC internally**, `Europe/Berlin` only at format time.
 - **Last-good on disk** (`/var/lib/smartmirror/`): a boot with no network shows stale data explicitly badged, never an empty screen.
 - **Staleness is a first-class UI state.** A mirror silently showing 20-minute-old departures is worse than one showing nothing.
@@ -528,7 +527,7 @@ S1 and S2 are answered (2026-09-12), which is what settled the graphics-platform
 
 **M2 — Weather.** `WeatherLib` (written by Claude at Sven's request, 2026-12-27): request with a 10 s timeout and parsing, kept minimal; no `NetLib`, cache or retry in it. Coordinates in `settings.json` and the wiring in `CMainController` are done and run on the Pi (Sven, 2026-12-27). The WMO-code → icon map goes in the UI.
 
-**M3 — Transit (the big one).** `TransitLib`: HAFAS response parsing, `StopWatch`, `DestinationResolver`, `DisruptionAggregator` from `remarks`. In the UI: `ReachabilityCalculator` and `DepartureModel`. Drive this test-first off recorded fixtures — it's pure logic and deserves real tests.
+**M3 — Transit.** `TransitLib` (written by Claude at Sven's request, 2026-12-27): one request per stop, 10 s timeout, parsing and the platform filter, kept as small as `WeatherLib`. The UI side (`ReachabilityCalculator`, `DepartureModel`) exists. Open: the stops in `settings.json` and the wiring in `CMainController`.
 
 **M4 — DWD warnings.** `WarningsLib`, feeding the shared warnings list in `MirrorState`; `WarningsModel` in the UI shows both feeds.
 
@@ -556,9 +555,9 @@ Two notes on sequencing the motion work: build the `awake` gate *before* the fir
 6. **`-j4` can OOM the linker on 2 GB.** Use `-j2` plus a swapfile for on-device builds. Doesn't apply to `pi-build.sh` on the desktop (`CLAUDE.md`, "Building for the Pi").
 7. **PIR is blind to stillness.** BISS0001 only fires on motion, so a 30 s timeout *will* blank the screen while you stand there brushing your teeth. Default `wakeSeconds` to 90 and keep it in config. Set the sensor's own time potentiometer to minimum and do the timeout in software. If it still annoys you, an LD2410 mmWave module is a drop-in `IPresenceSource`.
 8. **The Pi has no RTC.** Countdowns are garbage until NTP syncs. Gate the departure board on a sane-clock check.
-9. **Resolve HAFAS stop IDs once** via `/locations` and paste them into config. Don't look stops up by name at runtime — fragile and wasteful.
-10. **Rate limit 100 req/min.** 4 stops every 45 s ≈ 5/min, fine — but add jitter and never retry-storm on failure. Answers can be slow: 1–7 s from the VBB instance, and about 10 s plus one 503 from the BVG one (2026-12-23), so use a timeout of about 15 s.
-    Response details seen the same day: `results` is not a hard limit (asked for 4, got up to 9), so truncate in the provider. There is no line filter, so filter lines in the provider too; `direction` takes a stop ID, not a headsign. Only `remarks` with `type: "warning"` are disruptions, most are `hint`s. Every affected departure repeats the warning, so deduplicate by `id`. Its `text` can contain HTML links, which must be stripped, and `validUntil` gives the end time.
+9. **Look up platform ids once** and put them into `settings.json` (§4, "Settings"). Don't look stops up by name at runtime — fragile and wasteful.
+10. **Transitous is run by volunteers: be light on it.** 4 stops every 60 s are 4 requests a minute. Never retry-storm on failure. It can stop or change at any time; the platform ids start with the name of its VBB feed (`de-VBB_`), so a renamed feed would mean new ids in `settings.json`.
+    Response details (2026-12-27): asking for one platform still returns the whole stop, so the provider filters by `place.stopId`. `n` is a minimum and `window` a time span; the larger result wins. `realTime: false` means `departure` just repeats the plan.
 11. **DST.** Berlin flips 25 Oct 2026. Test the destination rules and countdowns across the transition.
 12. ~~**`precipitation_probability`** might return no values.~~ Checked 2026-12-27: `/v1/forecast` returned one for each of the 48 hours for Berlin.
 13. **Don't let the departure board reflow while you're reading it.** This is a legibility rule, not a performance one — animate departures rolling *within* a stable board, but never let the board itself move. The fixed-height warnings region (§2) is what makes this easy to honour.
@@ -584,7 +583,7 @@ Two notes on sequencing the motion work: build the `awake` gate *before* the fir
 - **Dependency check:** provider libraries link nothing of the app — they can't, the app is an executable; `cmake --graphviz=deps.dot` shows it at a glance. Inside the app, the UI's check is the adapter test building with no provider on its link line, plus a grep of the includes under `Application/src/UI/` (§4).
 - Reachability boundaries: departure exactly at `now + walkSeconds`, one second either side.
 - Destination rules at 10:29 / 10:31, Friday 23:00, Sunday 09:59, and across the DST flip.
-- HAFAS parsing against fixtures for: cancelled departure, delayed (`delay != null`), **no realtime data** (`delay == null`, and `when` just repeats `plannedWhen`), and a departure carrying `remarks`.
+- Transit parsing against saved replies for: cancelled departure, delayed, **no realtime data** (`realTime: false`), missing `track`, and the 404 error body.
 - Web API: a client connecting mid-run receives the full current snapshot first, then only changes; a domain going stale shows up in the snapshot's freshness.
 
 **On device:**
@@ -609,4 +608,4 @@ Two notes on sequencing the motion work: build the `awake` gate *before* the fir
 - **Next Best rule.** The UI picks the visible departure you can catch without hurrying that has you leave soonest (§4, "The UI inside the app"). Claude's choice, not yet confirmed; a per-mode preferred line would be the alternative.
 - **Calendar source** (CalDAV, Google, ICS URL…) — not chosen; decides `CalendarLib`'s transport.
 - **DWD Warncell ID** for your Landkreis must be looked up once and put in config.
-- **Stop IDs, line whitelists, walk times and headsigns** are yours to fill in; the four stops are otherwise fully generic in this design.
+- **Transit disruptions** have no source since the switch to Transitous. Candidates to check when the warnings are built: VBB's own API (needs a key) or transport.rest's `remarks`, for the warnings only.

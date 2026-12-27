@@ -4,7 +4,12 @@
 
 One library each under `libraries/`. Each brings its own settings along.
 
-1. [ ] Public transport (VBB; needs stops, lines, walking times).
+1. [ ] Public transport (Transitous).
+   - [x] `TransitLib` (by Claude, 2026-12-27).
+   - [ ] Stops in `settings.json`, wiring in `CMainController`.
+   - [ ] Before regular use: make the repo public (default location in
+     `SettingsHandler.h` changed, old one out of the git history), open-source
+     licence, link to <https://transitous.org/sources/> in a README.
 2. [ ] Weather warnings (DWD).
 3. [ ] Pi health (temperature, throttling).
 4. [ ] Calendar. Source not chosen yet.

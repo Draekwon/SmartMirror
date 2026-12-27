@@ -1,6 +1,7 @@
 #include "DepartureModel.h"
 #include "ViewHelpers.h"
 
+#include <QMap>
 #include <QSet>
 
 #include <algorithm>
@@ -46,6 +47,22 @@ void CDepartureModel::Update(const QList<SDeparture>& aDepartures,
     std::stable_sort(aNewRows.begin(), aNewRows.end(), [](const SRow& oA, const SRow& oB) {
         return oA.oReachability.oEffectiveWhen < oB.oReachability.oEffectiveWhen;
     });
+
+    // Two platforms are two directions: one row each, always in platform order,
+    // so a row never changes its direction. Cancelled departures are skipped
+    // here; with a single row they would hide the next one that does run.
+    QMap<QString, SRow> mNextByPlatform;
+    for (const SRow& oRow : aNewRows)
+    {
+        if (!oRow.oDeparture.bCancelled && !mNextByPlatform.contains(oRow.oDeparture.sPlatformId))
+        {
+            mNextByPlatform.insert(oRow.oDeparture.sPlatformId, oRow);
+        }
+    }
+    if (mNextByPlatform.size() == VISIBLE_ROWS)
+    {
+        aNewRows = mNextByPlatform.values();
+    }
 
     constexpr qsizetype nKeep = VISIBLE_ROWS + 1;
     if (aNewRows.size() > nKeep)

@@ -93,9 +93,9 @@ struct SWeather
 };
 
 
-// --- transit: TransitLib (v6.vbb.transport.rest) ------------------------------
+// --- transit: TransitLib (Transitous) -----------------------------------------
 
-//! transport.rest's product names, for badge colours and stop pictograms.
+//! What runs there, for badge colours and stop pictograms.
 enum class ETransitProduct
 {
     eUnknown,
@@ -116,7 +116,8 @@ struct SDeparture
     QString sLine;                              //!< "M29", "U7"
     ETransitProduct eProduct = ETransitProduct::eUnknown;
     QString sDirection;                         //!< headsign
-    QString sPlatform;                          //!< empty if unknown
+    QString sPlatformId;                        //!< tells the directions of a stop apart
+    QString sPlatform;                          //!< track to show, empty if unknown
     QDateTime oPlannedWhen;
     //! Realtime. Invalid when there is no realtime data -- or the departure is
     //! cancelled -- in which case consumers fall back to oPlannedWhen.
@@ -133,13 +134,13 @@ struct STransitStop
     //! For the stop's pictogram. eUnknown draws none.
     ETransitProduct eProduct = ETransitProduct::eUnknown;
     int nWalkSeconds = 0;
-    //! Already narrowed to the whitelisted lines and the active directions.
+    //! Already narrowed to the configured platforms, i.e. the wanted directions.
     //! Any order; consumers sort and drop what can't be reached any more.
     QList<SDeparture> aDepartures;
 };
 
 
-// --- warnings: WarningsLib (DWD), transit remarks, the mirror itself ----------
+// --- warnings: WarningsLib (DWD), transit, the mirror itself ------------------
 
 enum class EWarningSource
 {
@@ -180,11 +181,11 @@ struct SPresentationSettings
     //! Gusts at or above this show as "Windy" instead of the WMO condition.
     double fWindyGustKmh = 50.0;
 
-    //! Data older than this counts as stale. Roughly three missed polls.
+    //! Data older than this counts as stale. Two or more missed polls.
     int nClimateStaleSeconds = 5 * 60;         // polled every min
     int nPiHealthStaleSeconds = 60;             // every 15 s
     int nWeatherStaleSeconds = 45 * 60;         // every 15 min
-    int nTransitStaleSeconds = 2 * 60;          // every 45 s
+    int nTransitStaleSeconds = 2 * 60;          // every 60 s
     int nWarningsStaleSeconds = 30 * 60;        // every 10 min
 
     QJsonObject ToJson() const;

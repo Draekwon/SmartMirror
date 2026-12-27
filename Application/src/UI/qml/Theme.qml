@@ -31,7 +31,7 @@ QtObject {
     readonly property color lineTram: "#be1e2d"
     readonly property color lineRegional: "#be1e2d"
 
-    // transport.rest product names -> badge colour.
+    // Product names (ProductName() in ViewHelpers.h) -> badge colour.
     function lineColor(product: string): color {
         switch (product) {
         case "subway":   return lineSubway;

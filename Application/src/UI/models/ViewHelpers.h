@@ -58,7 +58,7 @@ inline QString ViewError(const SFreshness& oFreshness)
     return oFreshness.sLastError.isEmpty() ? QStringLiteral("Update failed") : oFreshness.sLastError;
 }
 
-//! transport.rest's name for a product, which is what Theme.lineColor() and
+//! The UI's name for a product, which is what Theme.lineColor() and
 //! ProductPictogram.qml switch on. Empty for eUnknown: nothing is drawn.
 inline QString ProductName(ETransitProduct eProduct)
 {

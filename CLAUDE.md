@@ -13,7 +13,7 @@ A smart mirror: a 15.6" portable monitor mounted **in portrait** behind two-way
 mirror film, driven by a Raspberry Pi 4B (2 GB), running a Qt 6 / C++ / QML
 application on Raspberry Pi OS Lite (Trixie).
 
-Displays clock, indoor climate, outdoor weather, BVG departures for four stops,
+Displays clock, indoor climate, outdoor weather, VBB departures for four stops,
 and a warnings area. Blanks the display when nobody is present, waking on a PIR
 sensor. The same data is served to a Flutter web app (`web_monitor/`).
 
@@ -429,7 +429,8 @@ via DPMS is a separate mechanism and works regardless of DDC/CI support.
 - Panel aspect ratio confirmed 16:9, so 1080×1920 portrait holds. If a future
   panel is 16:10, the layout budget in `PLAN.md` §2 changes.
 - DWD Warncell ID needs a one-time lookup.
-- BVG stop IDs, line whitelists, walk times and headsigns need filling in.
+- Transit stops (platform ids, walk times) go into `settings.json` only, never into
+  the repo: it is going to be public (Sven, 2026-12-27). The same goes for his location.
 - Web side: transport (apt check above), whether a web client keeps polls at
   full rate while the panel sleeps, and whether the web app ever writes. All in
   `PLAN.md` Open items. The web API has no auth: LAN / VPN only, never
